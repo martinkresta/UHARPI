@@ -35,6 +35,8 @@ class Config:
     log_min_free_mb: int = 1024                        # stop writing when the disk has less free space
     api_port: int = 0                                  # control API on 127.0.0.1 (api.py), 0 = off
     api_origin: str = "https://ctrl.uha.mkresta.cz"    # the only Origin a POST may come from (CSRF check)
+    loads_yaml: str = ""                               # loads model (loads_model.py, loads.yaml), "" = off
+    loads_state: str = ""                              # today's integrated loads, kept across a restart ("" = not kept)
     verbose: bool = False                              # debug log (every packet, every mismatch)
 
 
@@ -57,6 +59,8 @@ OPTIONS = (
     ("frozen_after_s", "report a node as frozen when none of its variables changed for this long [s]", 10),
     ("api_port", "control API port on 127.0.0.1 (0 = off)", 0),
     ("api_origin", "allowed Origin of control API POSTs", None),
+    ("loads_yaml", "loads model definition (empty = no loads model)", None),
+    ("loads_state", "file for today's integrated load energies", None),
 )
 
 

@@ -28,20 +28,20 @@
   // DS18B20 read errors make temperatures invalid for 15-60 s many times a day (UHA_COMMON KnownIssues KI-006).
   // Display only: U.num (calculations) still returns null for an invalid value.
   U.HOLD_S = { '°C': 600 };
-  // LVDC link house -> workshop, ESTIMATE (+ = house -> workshop) from the workshop bus balance: pack current -
-  // Axpert battery current + Victron DC input (AC / 0.9); same formula as Grafana "Storages power" and the energy scheme
-  U.LVDC_NAMES = ['BMS1_CURRENT_A', 'AXPERT_BAT_CURRENT_A', 'POW_WS_HEATING_W', 'STRG2_VOLTAGE_V'];
-  U.lvdcA = U => U.calc(U.LVDC_NAMES, (p, a, h, v) => p - a + h / 0.9 / v);
-  U.lvdcW = U => U.calc(U.LVDC_NAMES, (p, a, h, v) => (p - a) * v + h / 0.9);
-  // Not measured, computed loads (same constants as Grafana, UHA/Grafana/make_dashboards.py):
-  // lights from the battery = sum(state % / 100 x power_w) / U.DCDC_EFF; power_w = light power at 100 % from the
-  // YAML (measured at the DC/DC output), per variable in uha2.json; lights with power_w 0 are not counted.
-  U.DCDC_EFF = 0.90;                       // 12 V and 24 V DC/DC converters
-  // RECU fans (48 V, house DC bus, no DC/DC): ONE fan at PWM p %: 2.38 + 69.7 x (p / 100)^2.54 W, 0 when stopped;
-  // fitted to Martin's measurement (battery 53.1 V, both fans at the same PWM). RECU electronics not included.
-  U.RECU_FAN = [2.38, 69.7, 2.54];
-  U.RECU_FAN_NAMES = ['RECU_FAN_F', 'RECU_FAN_WASTE'];
-
+  // LVDC link house -> workshop, ESTIMATE (+ = house -> workshop) from the voltage difference of the two storages
+  // (BMS total voltages, house 5 mV / workshop 10 mV steps) over the cable, corrected for the drop between each pack's
+  // BMS and its bus (pack current x r) and for the calibration offset of the two BMS. Constants fitted on 15 days of
+  // minute data (2026-11-15..30, tasks/lvdc_voltage_estimate.md); same formula as Grafana (make_dashboards.py).
+  // Replaces the workshop-balance estimate (BMS1 - Axpert battery current), whose Axpert current comes in whole A.
+  U.LVDC = { R: 0.0381, OFF_V: 0.0161, R220: 0.0045, R80: 0.0029, RWS: 0.0007 };
+  // Required inputs. BMS2 (220 Ah) invalid -> null: STRG1_VOLTAGE_V is that BMS's voltage and stays frozen then
+  // (KnownIssues KI-004). BMS3 (80 Ah, ~3 % invalid, KI-003) is optional: its term counts 0 then (< ~1.5 A error).
+  U.LVDC_NAMES = ['STRG1_VOLTAGE_V', 'STRG2_VOLTAGE_V', 'BMS2_CURRENT_A', 'BMS1_CURRENT_A'];
+  const lvdcI = (u1, u2, i220, iws) => (u1 - u2 - U.LVDC.OFF_V + U.LVDC.R220 * i220 +
+    U.LVDC.R80 * (U.num('BMS3_CURRENT_A') ?? 0) - U.LVDC.RWS * iws) / U.LVDC.R;
+  U.lvdcA = U => U.calc(U.LVDC_NAMES, lvdcI);
+  // power at the workshop end (default) or at the house end (side 1; differs by the cable loss I^2 R)
+  U.lvdcW = (U, side) => U.calc(U.LVDC_NAMES, (u1, u2, ...i) => lvdcI(u1, u2, ...i) * (side === 1 ? u1 : u2));
   // [href, text key, sub-entry (schematic) of the page above]
   const NAV = [
     ['uha.html', 'mon.nav.home'],
@@ -232,15 +232,9 @@
   /* value computed from several variables: fn(values) or null if one of them is missing / invalid */
   U.calc = (names, fn) => { const v = names.map(U.num); return v.some(x => x === null) ? null : fn(...v); };
   U.calcClass = names => { const c = names.map(U.ageClass); return c.includes('bad') ? 'bad' : c.includes('old') ? 'old' : ''; };
-  /* computed loads (constants above): names of the counted lights (power_w > 0 in uha2.json), battery power of the
-     lights / of both RECU fans in W, null if an input is invalid (or the gateway does not send power_w yet) */
-  U.lightNames = () => Object.keys(vars).filter(n => vars[n] && vars[n].power_w > 0);
-  U.lightsW = () => {
-    const names = U.lightNames();
-    return names.length ? U.calc(names, (...p) => p.reduce((a, x, i) => a + x / 100 * vars[names[i]].power_w, 0) / U.DCDC_EFF) : null;
-  };
-  U.fanW = p => (p > 0 ? U.RECU_FAN[0] + U.RECU_FAN[1] * Math.pow(p / 100, U.RECU_FAN[2]) : 0);
-  U.recuW = () => U.calc(U.RECU_FAN_NAMES, (f, w) => U.fanW(f) + U.fanW(w));
+  /* loads model of UhaGatePy (uha2.json "Loads", loads.yaml): {items: [{key, power_w, today_wh, valid, color}],
+     total: {power_w, today_wh, valid}, day}; null when the gateway runs without it */
+  U.loads = () => (uha && uha.Loads) || null;
   /* row with a computed value; unit 'Wh' is shown as kWh */
   U.calcRow = function (label, names, fn, unit) {
     let x = U.calc(names, fn);

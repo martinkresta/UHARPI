@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>UHA</title>
-  <link rel="stylesheet" href="css/uha.css?v=20261130b">
+  <link rel="stylesheet" href="css/uha.css?v=20261130d">
 </head>
 <body>
-<script src="js/uha-common.js?v=20261130b"></script>
+<script src="js/uha-common.js?v=20261130d"></script>
 <script>
 // Energy scheme, high level (ENERGY_TOPOLOGY.md): 6 modules in 2 columns, house left, workshop right.
 //   PV -> storage, storage <-> storage (LVDC link, estimate), storage -> load.
@@ -30,9 +30,9 @@ const PHASE = {};                                        // dash offset per link
 const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Link-corrected local load (W), P_link + = house -> workshop; STRGx_POWER_W + = charging (checked on data):
-//   house = LPV1 - STRG1 - P_link, workshop = LPV2 - STRG2 + P_link
+//   house = LPV1 - STRG1 - P_link(house end), workshop = LPV2 - STRG2 + P_link(workshop end)
 function load(U, side) {
-  const pl = U.lvdcW(U);
+  const pl = U.lvdcW(U, side);
   const base = U.calc([`LPV${side}_POWER_W`, `STRG${side}_POWER_W`], (pv, st) => pv - st);
   return base === null || pl === null ? null : base + (side === 1 ? -pl : pl);
 }

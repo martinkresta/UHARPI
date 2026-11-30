@@ -232,3 +232,9 @@ table.t tr.old td.n { color: var(--warn); } table.t tr.bad td { color: var(--mut
   .htiles { grid-template-columns: repeat(3, 1fr); }
   .stlink { padding: 4px 4px; font-size: 13px; }
 }
+/* loads table (uha-loads.html): colour of the load as in Grafana, total row, small bar of today's share */
+table.t .lname { display: flex; align-items: center; gap: 8px; }
+table.t .ldot { flex: none; width: 10px; height: 10px; border-radius: 2px; }
+table.t tr.sum td { border-top: 2px solid var(--line); font-weight: 700; }
+table.t td.b { width: 22%; } table.t td.b .bar { margin: 0; height: 8px; }
+@media (max-width: 560px) { table.t td.b, table.t th.b { display: none; } table.t.loads td, table.t.loads th { padding: 6px 6px; } }

@@ -2,13 +2,13 @@
 
 uha.json, bms.json   same keys, key order and values as UhaGate6 (the web and the FTP upload read them).
                      Ported from UHA/UHA6/src/outputs.cpp - quirks included, do not "fix" them here.
-uha2.json            new: every VARS2 variable by YAML name in physical units.
+uha2.json            new: every VARS2 variable by YAML name in physical units, + "Loads" (loads_model.py).
 """
 import json
 import math
 import os
 import time
-from typing import Dict
+from typing import Dict, Optional
 
 from .legacy_table import UHA_JSON_ITEMS
 from .store import Store
@@ -110,8 +110,9 @@ def build_bms_json(raw: Dict[str, int], unix_time: int) -> str:
     })
 
 
-def build_uha2_json(store: Store, defs: VarsFile, mono: float, unix_time: int) -> str:
-    """Every VARS2 variable by its YAML name: value in physical units, valid = fresh."""
+def build_uha2_json(store: Store, defs: VarsFile, mono: float, unix_time: int, loads: Optional[dict] = None) -> str:
+    """Every VARS2 variable by its YAML name: value in physical units, valid = fresh. `loads` = the loads model
+    (LoadsModel.as_json), left out when the model is off."""
     variables = {}
     for var_id in sorted(defs.by_id):
         d = defs.by_id[var_id]
@@ -127,4 +128,7 @@ def build_uha2_json(store: Store, defs: VarsFile, mono: float, unix_time: int) -
         if d.power_w is not None:
             entry["power_w"] = d.power_w   # light power at 100 % (W): the web computes the lights consumption
         variables[d.name] = entry
-    return to_json_compact({"UnixTime": unix_time, "YamlVersion": defs.version, "Vars": variables})
+    data = {"UnixTime": unix_time, "YamlVersion": defs.version, "Vars": variables}
+    if loads is not None:
+        data["Loads"] = loads
+    return to_json_compact(data)

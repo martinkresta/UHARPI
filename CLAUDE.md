@@ -204,6 +204,11 @@ ELECON re-sends stale values of a dead node as fresh.
 config `log-db`, `log-raw-days`, `log-max-mb`, `log-min-free-mb`. Grafana 13 (`https://uha.mkresta.cz/grafana/`)
 reads it; config and dashboards in `UHA/Grafana/` (`make_dashboards.py`, `deploy_grafana.sh`, README).
 
+**0.6.0 (2026-11-30): loads model** (`loads_model.py`, list + formulas + constants in `UHA/UhaGatePy/loads.yaml`): one list of
+loads (power + today's energy, last row "rest" = `LOAD_W` / `CONS_TODAY_WH` - all others) in `uha2.json` `Loads` and in the
+DB as virtual variables `LOADS_<KEY>_W` / `_WH` (ids >= 10000). The web Loads page and Grafana (Loads power / per day,
+Statistics) only show it.
+
 Known label mismatch: the gateway's old table (`UHA.h`) calls id 49 `VAR_MPPT_ENERGY_TODAY_WH`, the firmware
 `VAR_MPPT_TEMP_C` (a temperature). The `uha.json` key keeps the old name for compatibility.
 

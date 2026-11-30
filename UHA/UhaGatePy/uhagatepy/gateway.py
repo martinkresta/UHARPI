@@ -14,7 +14,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable, Dict, Set, Tuple
 
-from . import VERSION, commands, config, event_log, outputs, rpiserp, rtc, status, tunnel
+from . import VERSION, commands, config, event_log, loads_model, outputs, rpiserp, rtc, status, tunnel
 from .api import ApiServer
 from .db_log import DbLog
 from .node_watch import NodeWatch
@@ -62,7 +62,9 @@ class Gateway:
         self.parser = rpiserp.Parser()
         self.store = Store(defs)
         self.watch = NodeWatch(cfg.frozen_after_s)       # nodes whose data stopped changing
-        self.db = DbLog(cfg, defs)                       # VARS2 log into SQLite (own writer thread)
+        # loads model (loads.yaml): None when off or broken - the gateway runs on without it
+        self.loads = loads_model.create(cfg.loads_yaml, cfg.loads_state, defs)
+        self.db = DbLog(cfg, defs, self.loads.db_vars() if self.loads else [])   # VARS2 log into SQLite (own thread)
         self.counters = Counters()
         self.tunnel_nodes: Dict[int, NodeStats] = {}   # node id -> tunnel packets from that producer
         self.log_nodes: Dict[int, NodeStats] = {}      # node id -> log messages from that node
@@ -122,6 +124,8 @@ class Gateway:
         if self.api:
             self.api.stop()
         self._close_link()
+        if self.loads:
+            self.loads.save_state()
         self.db.stop()
         log.info("UhaGatePy stopped")
         return 0
@@ -367,6 +371,7 @@ class Gateway:
         if not self.link.is_open and mono >= self._next_reopen_mono:
             self._open_link()
 
+        self._update_loads(mono, now)
         self._write_outputs(mono, now)
         self.db.tick(now)                                  # catches its own errors
 
@@ -388,6 +393,17 @@ class Gateway:
 
         self._periodic_reports(mono)
 
+    def _update_loads(self, mono: float, now: float) -> None:
+        """Loads model: powers + today's energies from the newest values, logged as virtual DB variables."""
+        if self.loads is None:
+            return
+        try:
+            self.loads.tick(self.store, mono, now)
+            for var_id, value, valid in self.loads.db_values():
+                self.db.on_value(var_id, value, valid, int(now))
+        except Exception:                                  # a bug in the model must not stop the outputs
+            self._log_once("loads", log.exception, "error in the loads model")
+
     def _report_frozen(self, node: str, quiet: float, mono: float) -> None:
         """Warn that a node's data stopped changing. The values may still look fresh: ELECON repeats its last
         stored values, so the node can be dead while its data arrives at the usual rate."""
@@ -405,7 +421,8 @@ class Gateway:
         builders = {
             "uha.json": lambda: outputs.build_uha_json(raw, unix),
             "bms.json": lambda: outputs.build_bms_json(raw, unix),
-            "uha2.json": lambda: outputs.build_uha2_json(self.store, self.defs, mono, unix),
+            "uha2.json": lambda: outputs.build_uha2_json(self.store, self.defs, mono, unix,
+                                                         self.loads.as_json() if self.loads else None),
             "uha_status.json": lambda: outputs.to_json_compact(status.build(self, unix, mono, raw)),
         }
         for name, build in builders.items():
