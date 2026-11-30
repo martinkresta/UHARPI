@@ -55,6 +55,7 @@ class VarDef:
     log_s: int = 0       # database log period in s (10 or 60), 0 = not logged
     agg: str = "avg"     # avg: mean over log_s | delta: counter, the increment is stored | event: row per change
     send: str = "periodic"   # periodic | on_change (firmware TX mode; not used by the gateway)
+    power_w: Optional[float] = None   # light power at 100 % in W (YAML power_w), None = not given; uha2.json
 
 
 @dataclass(frozen=True)
@@ -158,6 +159,10 @@ def _build(data: dict, sha: str) -> VarsFile:
             send = str(entry.get("send", group_send))       # read for completeness, the gateway ignores it
             if send not in ("periodic", "on_change"):
                 _fail(f"variable {entry['name']}: send must be periodic or on_change")
+            power_w = item.get("power_w")
+            if power_w is not None and (not isinstance(power_w, (int, float)) or isinstance(power_w, bool)
+                                        or power_w < 0):
+                _fail(f"variable {entry['name']}: power_w must be a number >= 0")
             count = int(item.get("count") or 1)
             is_array = "count" in entry
 
@@ -183,7 +188,8 @@ def _build(data: dict, sha: str) -> VarsFile:
                     id=var_id, name=name, legacy=legacy, type=vtype, enum=item.get("enum") or "",
                     unit=str(item.get("unit", "")), legacy_scale=float(scale), producer=producer,
                     period_ms=period, timeout_ms=timeout, on_can=bool(item.get("on_can", True)),
-                    log_s=log_s, agg=agg, send=send)
+                    log_s=log_s, agg=agg, send=send,
+                    power_w=None if power_w is None else float(power_w))
 
     commands = _commands(data.get("commands"), nodes, enums, by_id)
     return VarsFile(version=int(data.get("version", 0)), sha=sha, nodes=nodes,

@@ -81,6 +81,33 @@ class Uha2JsonTest(unittest.TestCase):
         self.assertEqual((v["SOLAR_POWER_W"]["value"], v["SOLAR_POWER_W"]["valid"], v["SOLAR_POWER_W"]["age_s"]),
                          (None, False, None))
         self.assertIn("BMS1_CELL_V_16", v)
+        self.assertNotIn("power_w", v["BAT_SOC"])
+
+    def test_power_w_of_lights(self):
+        text = """
+nodes: {IOBOARD_U: 2, RPI: 15}
+defaults: {type: float, timeout_ms: auto, on_can: true}
+groups:
+  States:
+    producer: IOBOARD_U
+    send: on_change
+    vars:
+      - {id: 400, name: ST_LIGHT_A, type: uint32, unit: '%', power_w: 22.2, period_ms: 20000, agg: event}
+      - {id: 401, name: ST_LIGHT_B, type: uint32, unit: '%', power_w: 0, period_ms: 20000, agg: event}
+      - {id: 402, name: ST_LIGHT_C, type: uint32, unit: '%', period_ms: 20000, agg: event}
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "v.yaml")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            defs = vars_def.load(path)
+            v = json.loads(outputs.build_uha2_json(Store(defs), defs, 1.0, 99))["Vars"]
+            self.assertEqual((v["ST_LIGHT_A"]["power_w"], v["ST_LIGHT_B"]["power_w"]), (22.2, 0.0))
+            self.assertNotIn("power_w", v["ST_LIGHT_C"])
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text.replace("power_w: 0,", "power_w: -1,"))
+            with self.assertRaises(vars_def.VarsDefError):
+                vars_def.load(path)
 
 
 class WriteAtomicTest(unittest.TestCase):

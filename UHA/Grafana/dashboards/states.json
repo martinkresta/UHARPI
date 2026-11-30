@@ -48,7 +48,7 @@
         "x": 0,
         "y": 1,
         "w": 24,
-        "h": 20
+        "h": 17
       },
       "fieldConfig": {
         "defaults": {
@@ -118,8 +118,8 @@
             "uid": "uhalog"
           },
           "queryType": "time series",
-          "rawQueryText": "-- events: changes in the range + the state at its start + the state at its end (or now)\nWITH q AS (SELECT $__from / 1000 AS f, $__to / 1000 AS t, $__interval_ms / 1000 AS i),\ne AS (SELECT q.f, q.t, MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER)) AS te FROM q)\nSELECT time, name, value FROM (\n  SELECT x.ts AS time, CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 'Loft west' WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 'Loft east 1' WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 'Loft east 2' WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 'Bedroom south' WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 'Bedroom north' WHEN 'ST_LIGHT_BATHROOM' THEN 'Bathroom' WHEN 'ST_LIGHT_STAIR_STEPS' THEN 'Stair steps' WHEN 'ST_LIGHT_STAIRS' THEN 'Stairs' WHEN 'ST_LIGHT_HALLWAY' THEN 'Hallway' WHEN 'ST_LIGHT_LIVING_ROOM' THEN 'Living room' WHEN 'ST_LIGHT_DINING_ROOM' THEN 'Dining room' WHEN 'ST_LIGHT_KITCHEN' THEN 'Kitchen' WHEN 'ST_LIGHT_WASHBASIN' THEN 'Washbasin' WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 'Kitchen counter' WHEN 'ST_LIGHT_EXTERIOR_HOUSE' THEN 'House outdoor light' WHEN 'ST_LIGHT_EXTERIOR_WS' THEN 'Workshop outdoor light' WHEN 'ST_LIGHT_KOLARNA' THEN 'Bike shed' WHEN 'ST_LIGHT_SKLEP' THEN 'Cellar' ELSE v.name END AS name, COALESCE(x.value, -1) AS value\n  FROM e, vars v CROSS JOIN events x ON x.var_id = v.id AND x.ts >= e.f AND x.ts < e.t\n  WHERE v.name IN ('ST_LIGHT_LOFT_WEST', 'ST_LIGHT_LOFT_EAST_1', 'ST_LIGHT_LOFT_EAST_2', 'ST_LIGHT_BEDROOM_SOUTH', 'ST_LIGHT_BEDROOM_NORTH', 'ST_LIGHT_BATHROOM', 'ST_LIGHT_STAIR_STEPS', 'ST_LIGHT_STAIRS', 'ST_LIGHT_HALLWAY', 'ST_LIGHT_LIVING_ROOM', 'ST_LIGHT_DINING_ROOM', 'ST_LIGHT_KITCHEN', 'ST_LIGHT_WASHBASIN', 'ST_LIGHT_KITCHEN_COUNTER', 'ST_LIGHT_EXTERIOR_HOUSE', 'ST_LIGHT_EXTERIOR_WS', 'ST_LIGHT_KOLARNA', 'ST_LIGHT_SKLEP')\n  UNION ALL\n  SELECT e.f, CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 'Loft west' WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 'Loft east 1' WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 'Loft east 2' WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 'Bedroom south' WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 'Bedroom north' WHEN 'ST_LIGHT_BATHROOM' THEN 'Bathroom' WHEN 'ST_LIGHT_STAIR_STEPS' THEN 'Stair steps' WHEN 'ST_LIGHT_STAIRS' THEN 'Stairs' WHEN 'ST_LIGHT_HALLWAY' THEN 'Hallway' WHEN 'ST_LIGHT_LIVING_ROOM' THEN 'Living room' WHEN 'ST_LIGHT_DINING_ROOM' THEN 'Dining room' WHEN 'ST_LIGHT_KITCHEN' THEN 'Kitchen' WHEN 'ST_LIGHT_WASHBASIN' THEN 'Washbasin' WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 'Kitchen counter' WHEN 'ST_LIGHT_EXTERIOR_HOUSE' THEN 'House outdoor light' WHEN 'ST_LIGHT_EXTERIOR_WS' THEN 'Workshop outdoor light' WHEN 'ST_LIGHT_KOLARNA' THEN 'Bike shed' WHEN 'ST_LIGHT_SKLEP' THEN 'Cellar' ELSE v.name END, COALESCE(x.value, -1)\n  FROM e, vars v CROSS JOIN events x ON x.var_id = v.id\n       AND x.ts = (SELECT MAX(y.ts) FROM events y WHERE y.var_id = v.id AND y.ts < e.f)\n  WHERE v.name IN ('ST_LIGHT_LOFT_WEST', 'ST_LIGHT_LOFT_EAST_1', 'ST_LIGHT_LOFT_EAST_2', 'ST_LIGHT_BEDROOM_SOUTH', 'ST_LIGHT_BEDROOM_NORTH', 'ST_LIGHT_BATHROOM', 'ST_LIGHT_STAIR_STEPS', 'ST_LIGHT_STAIRS', 'ST_LIGHT_HALLWAY', 'ST_LIGHT_LIVING_ROOM', 'ST_LIGHT_DINING_ROOM', 'ST_LIGHT_KITCHEN', 'ST_LIGHT_WASHBASIN', 'ST_LIGHT_KITCHEN_COUNTER', 'ST_LIGHT_EXTERIOR_HOUSE', 'ST_LIGHT_EXTERIOR_WS', 'ST_LIGHT_KOLARNA', 'ST_LIGHT_SKLEP')\n  UNION ALL\n  SELECT e.te, CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 'Loft west' WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 'Loft east 1' WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 'Loft east 2' WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 'Bedroom south' WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 'Bedroom north' WHEN 'ST_LIGHT_BATHROOM' THEN 'Bathroom' WHEN 'ST_LIGHT_STAIR_STEPS' THEN 'Stair steps' WHEN 'ST_LIGHT_STAIRS' THEN 'Stairs' WHEN 'ST_LIGHT_HALLWAY' THEN 'Hallway' WHEN 'ST_LIGHT_LIVING_ROOM' THEN 'Living room' WHEN 'ST_LIGHT_DINING_ROOM' THEN 'Dining room' WHEN 'ST_LIGHT_KITCHEN' THEN 'Kitchen' WHEN 'ST_LIGHT_WASHBASIN' THEN 'Washbasin' WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 'Kitchen counter' WHEN 'ST_LIGHT_EXTERIOR_HOUSE' THEN 'House outdoor light' WHEN 'ST_LIGHT_EXTERIOR_WS' THEN 'Workshop outdoor light' WHEN 'ST_LIGHT_KOLARNA' THEN 'Bike shed' WHEN 'ST_LIGHT_SKLEP' THEN 'Cellar' ELSE v.name END, COALESCE(x.value, -1)\n  FROM e, vars v CROSS JOIN events x ON x.var_id = v.id\n       AND x.ts = (SELECT MAX(y.ts) FROM events y WHERE y.var_id = v.id AND y.ts <= e.te)\n  WHERE v.name IN ('ST_LIGHT_LOFT_WEST', 'ST_LIGHT_LOFT_EAST_1', 'ST_LIGHT_LOFT_EAST_2', 'ST_LIGHT_BEDROOM_SOUTH', 'ST_LIGHT_BEDROOM_NORTH', 'ST_LIGHT_BATHROOM', 'ST_LIGHT_STAIR_STEPS', 'ST_LIGHT_STAIRS', 'ST_LIGHT_HALLWAY', 'ST_LIGHT_LIVING_ROOM', 'ST_LIGHT_DINING_ROOM', 'ST_LIGHT_KITCHEN', 'ST_LIGHT_WASHBASIN', 'ST_LIGHT_KITCHEN_COUNTER', 'ST_LIGHT_EXTERIOR_HOUSE', 'ST_LIGHT_EXTERIOR_WS', 'ST_LIGHT_KOLARNA', 'ST_LIGHT_SKLEP') AND x.ts < e.te     -- no extra point if the last change is exactly at the end\n) ORDER BY time",
-          "queryText": "-- events: changes in the range + the state at its start + the state at its end (or now)\nWITH q AS (SELECT $__from / 1000 AS f, $__to / 1000 AS t, $__interval_ms / 1000 AS i),\ne AS (SELECT q.f, q.t, MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER)) AS te FROM q)\nSELECT time, name, value FROM (\n  SELECT x.ts AS time, CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 'Loft west' WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 'Loft east 1' WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 'Loft east 2' WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 'Bedroom south' WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 'Bedroom north' WHEN 'ST_LIGHT_BATHROOM' THEN 'Bathroom' WHEN 'ST_LIGHT_STAIR_STEPS' THEN 'Stair steps' WHEN 'ST_LIGHT_STAIRS' THEN 'Stairs' WHEN 'ST_LIGHT_HALLWAY' THEN 'Hallway' WHEN 'ST_LIGHT_LIVING_ROOM' THEN 'Living room' WHEN 'ST_LIGHT_DINING_ROOM' THEN 'Dining room' WHEN 'ST_LIGHT_KITCHEN' THEN 'Kitchen' WHEN 'ST_LIGHT_WASHBASIN' THEN 'Washbasin' WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 'Kitchen counter' WHEN 'ST_LIGHT_EXTERIOR_HOUSE' THEN 'House outdoor light' WHEN 'ST_LIGHT_EXTERIOR_WS' THEN 'Workshop outdoor light' WHEN 'ST_LIGHT_KOLARNA' THEN 'Bike shed' WHEN 'ST_LIGHT_SKLEP' THEN 'Cellar' ELSE v.name END AS name, COALESCE(x.value, -1) AS value\n  FROM e, vars v CROSS JOIN events x ON x.var_id = v.id AND x.ts >= e.f AND x.ts < e.t\n  WHERE v.name IN ('ST_LIGHT_LOFT_WEST', 'ST_LIGHT_LOFT_EAST_1', 'ST_LIGHT_LOFT_EAST_2', 'ST_LIGHT_BEDROOM_SOUTH', 'ST_LIGHT_BEDROOM_NORTH', 'ST_LIGHT_BATHROOM', 'ST_LIGHT_STAIR_STEPS', 'ST_LIGHT_STAIRS', 'ST_LIGHT_HALLWAY', 'ST_LIGHT_LIVING_ROOM', 'ST_LIGHT_DINING_ROOM', 'ST_LIGHT_KITCHEN', 'ST_LIGHT_WASHBASIN', 'ST_LIGHT_KITCHEN_COUNTER', 'ST_LIGHT_EXTERIOR_HOUSE', 'ST_LIGHT_EXTERIOR_WS', 'ST_LIGHT_KOLARNA', 'ST_LIGHT_SKLEP')\n  UNION ALL\n  SELECT e.f, CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 'Loft west' WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 'Loft east 1' WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 'Loft east 2' WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 'Bedroom south' WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 'Bedroom north' WHEN 'ST_LIGHT_BATHROOM' THEN 'Bathroom' WHEN 'ST_LIGHT_STAIR_STEPS' THEN 'Stair steps' WHEN 'ST_LIGHT_STAIRS' THEN 'Stairs' WHEN 'ST_LIGHT_HALLWAY' THEN 'Hallway' WHEN 'ST_LIGHT_LIVING_ROOM' THEN 'Living room' WHEN 'ST_LIGHT_DINING_ROOM' THEN 'Dining room' WHEN 'ST_LIGHT_KITCHEN' THEN 'Kitchen' WHEN 'ST_LIGHT_WASHBASIN' THEN 'Washbasin' WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 'Kitchen counter' WHEN 'ST_LIGHT_EXTERIOR_HOUSE' THEN 'House outdoor light' WHEN 'ST_LIGHT_EXTERIOR_WS' THEN 'Workshop outdoor light' WHEN 'ST_LIGHT_KOLARNA' THEN 'Bike shed' WHEN 'ST_LIGHT_SKLEP' THEN 'Cellar' ELSE v.name END, COALESCE(x.value, -1)\n  FROM e, vars v CROSS JOIN events x ON x.var_id = v.id\n       AND x.ts = (SELECT MAX(y.ts) FROM events y WHERE y.var_id = v.id AND y.ts < e.f)\n  WHERE v.name IN ('ST_LIGHT_LOFT_WEST', 'ST_LIGHT_LOFT_EAST_1', 'ST_LIGHT_LOFT_EAST_2', 'ST_LIGHT_BEDROOM_SOUTH', 'ST_LIGHT_BEDROOM_NORTH', 'ST_LIGHT_BATHROOM', 'ST_LIGHT_STAIR_STEPS', 'ST_LIGHT_STAIRS', 'ST_LIGHT_HALLWAY', 'ST_LIGHT_LIVING_ROOM', 'ST_LIGHT_DINING_ROOM', 'ST_LIGHT_KITCHEN', 'ST_LIGHT_WASHBASIN', 'ST_LIGHT_KITCHEN_COUNTER', 'ST_LIGHT_EXTERIOR_HOUSE', 'ST_LIGHT_EXTERIOR_WS', 'ST_LIGHT_KOLARNA', 'ST_LIGHT_SKLEP')\n  UNION ALL\n  SELECT e.te, CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 'Loft west' WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 'Loft east 1' WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 'Loft east 2' WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 'Bedroom south' WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 'Bedroom north' WHEN 'ST_LIGHT_BATHROOM' THEN 'Bathroom' WHEN 'ST_LIGHT_STAIR_STEPS' THEN 'Stair steps' WHEN 'ST_LIGHT_STAIRS' THEN 'Stairs' WHEN 'ST_LIGHT_HALLWAY' THEN 'Hallway' WHEN 'ST_LIGHT_LIVING_ROOM' THEN 'Living room' WHEN 'ST_LIGHT_DINING_ROOM' THEN 'Dining room' WHEN 'ST_LIGHT_KITCHEN' THEN 'Kitchen' WHEN 'ST_LIGHT_WASHBASIN' THEN 'Washbasin' WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 'Kitchen counter' WHEN 'ST_LIGHT_EXTERIOR_HOUSE' THEN 'House outdoor light' WHEN 'ST_LIGHT_EXTERIOR_WS' THEN 'Workshop outdoor light' WHEN 'ST_LIGHT_KOLARNA' THEN 'Bike shed' WHEN 'ST_LIGHT_SKLEP' THEN 'Cellar' ELSE v.name END, COALESCE(x.value, -1)\n  FROM e, vars v CROSS JOIN events x ON x.var_id = v.id\n       AND x.ts = (SELECT MAX(y.ts) FROM events y WHERE y.var_id = v.id AND y.ts <= e.te)\n  WHERE v.name IN ('ST_LIGHT_LOFT_WEST', 'ST_LIGHT_LOFT_EAST_1', 'ST_LIGHT_LOFT_EAST_2', 'ST_LIGHT_BEDROOM_SOUTH', 'ST_LIGHT_BEDROOM_NORTH', 'ST_LIGHT_BATHROOM', 'ST_LIGHT_STAIR_STEPS', 'ST_LIGHT_STAIRS', 'ST_LIGHT_HALLWAY', 'ST_LIGHT_LIVING_ROOM', 'ST_LIGHT_DINING_ROOM', 'ST_LIGHT_KITCHEN', 'ST_LIGHT_WASHBASIN', 'ST_LIGHT_KITCHEN_COUNTER', 'ST_LIGHT_EXTERIOR_HOUSE', 'ST_LIGHT_EXTERIOR_WS', 'ST_LIGHT_KOLARNA', 'ST_LIGHT_SKLEP') AND x.ts < e.te     -- no extra point if the last change is exactly at the end\n) ORDER BY time",
+          "rawQueryText": "-- events: changes in the range + the state at its start + the state at its end (or now)\nWITH q AS (SELECT $__from / 1000 AS f, $__to / 1000 AS t, $__interval_ms / 1000 AS i),\ne AS (SELECT q.f, q.t, MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER)) AS te FROM q)\nSELECT time, name, value FROM (\n  SELECT x.ts AS time, CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 'Loft west' WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 'Loft east 1' WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 'Loft east 2' WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 'Bedroom south' WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 'Bedroom north' WHEN 'ST_LIGHT_BATHROOM' THEN 'Bathroom' WHEN 'ST_LIGHT_STAIR_STEPS' THEN 'Stair steps' WHEN 'ST_LIGHT_HALLWAY' THEN 'Hallway' WHEN 'ST_LIGHT_LIVING_ROOM' THEN 'Living room' WHEN 'ST_LIGHT_DINING_ROOM' THEN 'Dining room' WHEN 'ST_LIGHT_KITCHEN' THEN 'Kitchen' WHEN 'ST_LIGHT_WASHBASIN' THEN 'Washbasin' WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 'Kitchen counter' WHEN 'ST_LIGHT_KOLARNA' THEN 'Bike shed' WHEN 'ST_LIGHT_SKLEP' THEN 'Cellar' ELSE v.name END AS name, COALESCE(x.value, -1) AS value\n  FROM e, vars v CROSS JOIN events x ON x.var_id = v.id AND x.ts >= e.f AND x.ts < e.t\n  WHERE v.name IN ('ST_LIGHT_LOFT_WEST', 'ST_LIGHT_LOFT_EAST_1', 'ST_LIGHT_LOFT_EAST_2', 'ST_LIGHT_BEDROOM_SOUTH', 'ST_LIGHT_BEDROOM_NORTH', 'ST_LIGHT_BATHROOM', 'ST_LIGHT_STAIR_STEPS', 'ST_LIGHT_HALLWAY', 'ST_LIGHT_LIVING_ROOM', 'ST_LIGHT_DINING_ROOM', 'ST_LIGHT_KITCHEN', 'ST_LIGHT_WASHBASIN', 'ST_LIGHT_KITCHEN_COUNTER', 'ST_LIGHT_KOLARNA', 'ST_LIGHT_SKLEP')\n  UNION ALL\n  SELECT e.f, CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 'Loft west' WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 'Loft east 1' WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 'Loft east 2' WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 'Bedroom south' WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 'Bedroom north' WHEN 'ST_LIGHT_BATHROOM' THEN 'Bathroom' WHEN 'ST_LIGHT_STAIR_STEPS' THEN 'Stair steps' WHEN 'ST_LIGHT_HALLWAY' THEN 'Hallway' WHEN 'ST_LIGHT_LIVING_ROOM' THEN 'Living room' WHEN 'ST_LIGHT_DINING_ROOM' THEN 'Dining room' WHEN 'ST_LIGHT_KITCHEN' THEN 'Kitchen' WHEN 'ST_LIGHT_WASHBASIN' THEN 'Washbasin' WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 'Kitchen counter' WHEN 'ST_LIGHT_KOLARNA' THEN 'Bike shed' WHEN 'ST_LIGHT_SKLEP' THEN 'Cellar' ELSE v.name END, COALESCE(x.value, -1)\n  FROM e, vars v CROSS JOIN events x ON x.var_id = v.id\n       AND x.ts = (SELECT MAX(y.ts) FROM events y WHERE y.var_id = v.id AND y.ts < e.f)\n  WHERE v.name IN ('ST_LIGHT_LOFT_WEST', 'ST_LIGHT_LOFT_EAST_1', 'ST_LIGHT_LOFT_EAST_2', 'ST_LIGHT_BEDROOM_SOUTH', 'ST_LIGHT_BEDROOM_NORTH', 'ST_LIGHT_BATHROOM', 'ST_LIGHT_STAIR_STEPS', 'ST_LIGHT_HALLWAY', 'ST_LIGHT_LIVING_ROOM', 'ST_LIGHT_DINING_ROOM', 'ST_LIGHT_KITCHEN', 'ST_LIGHT_WASHBASIN', 'ST_LIGHT_KITCHEN_COUNTER', 'ST_LIGHT_KOLARNA', 'ST_LIGHT_SKLEP')\n  UNION ALL\n  SELECT e.te, CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 'Loft west' WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 'Loft east 1' WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 'Loft east 2' WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 'Bedroom south' WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 'Bedroom north' WHEN 'ST_LIGHT_BATHROOM' THEN 'Bathroom' WHEN 'ST_LIGHT_STAIR_STEPS' THEN 'Stair steps' WHEN 'ST_LIGHT_HALLWAY' THEN 'Hallway' WHEN 'ST_LIGHT_LIVING_ROOM' THEN 'Living room' WHEN 'ST_LIGHT_DINING_ROOM' THEN 'Dining room' WHEN 'ST_LIGHT_KITCHEN' THEN 'Kitchen' WHEN 'ST_LIGHT_WASHBASIN' THEN 'Washbasin' WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 'Kitchen counter' WHEN 'ST_LIGHT_KOLARNA' THEN 'Bike shed' WHEN 'ST_LIGHT_SKLEP' THEN 'Cellar' ELSE v.name END, COALESCE(x.value, -1)\n  FROM e, vars v CROSS JOIN events x ON x.var_id = v.id\n       AND x.ts = (SELECT MAX(y.ts) FROM events y WHERE y.var_id = v.id AND y.ts <= e.te)\n  WHERE v.name IN ('ST_LIGHT_LOFT_WEST', 'ST_LIGHT_LOFT_EAST_1', 'ST_LIGHT_LOFT_EAST_2', 'ST_LIGHT_BEDROOM_SOUTH', 'ST_LIGHT_BEDROOM_NORTH', 'ST_LIGHT_BATHROOM', 'ST_LIGHT_STAIR_STEPS', 'ST_LIGHT_HALLWAY', 'ST_LIGHT_LIVING_ROOM', 'ST_LIGHT_DINING_ROOM', 'ST_LIGHT_KITCHEN', 'ST_LIGHT_WASHBASIN', 'ST_LIGHT_KITCHEN_COUNTER', 'ST_LIGHT_KOLARNA', 'ST_LIGHT_SKLEP') AND x.ts < e.te     -- no extra point if the last change is exactly at the end\n) ORDER BY time",
+          "queryText": "-- events: changes in the range + the state at its start + the state at its end (or now)\nWITH q AS (SELECT $__from / 1000 AS f, $__to / 1000 AS t, $__interval_ms / 1000 AS i),\ne AS (SELECT q.f, q.t, MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER)) AS te FROM q)\nSELECT time, name, value FROM (\n  SELECT x.ts AS time, CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 'Loft west' WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 'Loft east 1' WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 'Loft east 2' WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 'Bedroom south' WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 'Bedroom north' WHEN 'ST_LIGHT_BATHROOM' THEN 'Bathroom' WHEN 'ST_LIGHT_STAIR_STEPS' THEN 'Stair steps' WHEN 'ST_LIGHT_HALLWAY' THEN 'Hallway' WHEN 'ST_LIGHT_LIVING_ROOM' THEN 'Living room' WHEN 'ST_LIGHT_DINING_ROOM' THEN 'Dining room' WHEN 'ST_LIGHT_KITCHEN' THEN 'Kitchen' WHEN 'ST_LIGHT_WASHBASIN' THEN 'Washbasin' WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 'Kitchen counter' WHEN 'ST_LIGHT_KOLARNA' THEN 'Bike shed' WHEN 'ST_LIGHT_SKLEP' THEN 'Cellar' ELSE v.name END AS name, COALESCE(x.value, -1) AS value\n  FROM e, vars v CROSS JOIN events x ON x.var_id = v.id AND x.ts >= e.f AND x.ts < e.t\n  WHERE v.name IN ('ST_LIGHT_LOFT_WEST', 'ST_LIGHT_LOFT_EAST_1', 'ST_LIGHT_LOFT_EAST_2', 'ST_LIGHT_BEDROOM_SOUTH', 'ST_LIGHT_BEDROOM_NORTH', 'ST_LIGHT_BATHROOM', 'ST_LIGHT_STAIR_STEPS', 'ST_LIGHT_HALLWAY', 'ST_LIGHT_LIVING_ROOM', 'ST_LIGHT_DINING_ROOM', 'ST_LIGHT_KITCHEN', 'ST_LIGHT_WASHBASIN', 'ST_LIGHT_KITCHEN_COUNTER', 'ST_LIGHT_KOLARNA', 'ST_LIGHT_SKLEP')\n  UNION ALL\n  SELECT e.f, CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 'Loft west' WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 'Loft east 1' WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 'Loft east 2' WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 'Bedroom south' WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 'Bedroom north' WHEN 'ST_LIGHT_BATHROOM' THEN 'Bathroom' WHEN 'ST_LIGHT_STAIR_STEPS' THEN 'Stair steps' WHEN 'ST_LIGHT_HALLWAY' THEN 'Hallway' WHEN 'ST_LIGHT_LIVING_ROOM' THEN 'Living room' WHEN 'ST_LIGHT_DINING_ROOM' THEN 'Dining room' WHEN 'ST_LIGHT_KITCHEN' THEN 'Kitchen' WHEN 'ST_LIGHT_WASHBASIN' THEN 'Washbasin' WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 'Kitchen counter' WHEN 'ST_LIGHT_KOLARNA' THEN 'Bike shed' WHEN 'ST_LIGHT_SKLEP' THEN 'Cellar' ELSE v.name END, COALESCE(x.value, -1)\n  FROM e, vars v CROSS JOIN events x ON x.var_id = v.id\n       AND x.ts = (SELECT MAX(y.ts) FROM events y WHERE y.var_id = v.id AND y.ts < e.f)\n  WHERE v.name IN ('ST_LIGHT_LOFT_WEST', 'ST_LIGHT_LOFT_EAST_1', 'ST_LIGHT_LOFT_EAST_2', 'ST_LIGHT_BEDROOM_SOUTH', 'ST_LIGHT_BEDROOM_NORTH', 'ST_LIGHT_BATHROOM', 'ST_LIGHT_STAIR_STEPS', 'ST_LIGHT_HALLWAY', 'ST_LIGHT_LIVING_ROOM', 'ST_LIGHT_DINING_ROOM', 'ST_LIGHT_KITCHEN', 'ST_LIGHT_WASHBASIN', 'ST_LIGHT_KITCHEN_COUNTER', 'ST_LIGHT_KOLARNA', 'ST_LIGHT_SKLEP')\n  UNION ALL\n  SELECT e.te, CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 'Loft west' WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 'Loft east 1' WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 'Loft east 2' WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 'Bedroom south' WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 'Bedroom north' WHEN 'ST_LIGHT_BATHROOM' THEN 'Bathroom' WHEN 'ST_LIGHT_STAIR_STEPS' THEN 'Stair steps' WHEN 'ST_LIGHT_HALLWAY' THEN 'Hallway' WHEN 'ST_LIGHT_LIVING_ROOM' THEN 'Living room' WHEN 'ST_LIGHT_DINING_ROOM' THEN 'Dining room' WHEN 'ST_LIGHT_KITCHEN' THEN 'Kitchen' WHEN 'ST_LIGHT_WASHBASIN' THEN 'Washbasin' WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 'Kitchen counter' WHEN 'ST_LIGHT_KOLARNA' THEN 'Bike shed' WHEN 'ST_LIGHT_SKLEP' THEN 'Cellar' ELSE v.name END, COALESCE(x.value, -1)\n  FROM e, vars v CROSS JOIN events x ON x.var_id = v.id\n       AND x.ts = (SELECT MAX(y.ts) FROM events y WHERE y.var_id = v.id AND y.ts <= e.te)\n  WHERE v.name IN ('ST_LIGHT_LOFT_WEST', 'ST_LIGHT_LOFT_EAST_1', 'ST_LIGHT_LOFT_EAST_2', 'ST_LIGHT_BEDROOM_SOUTH', 'ST_LIGHT_BEDROOM_NORTH', 'ST_LIGHT_BATHROOM', 'ST_LIGHT_STAIR_STEPS', 'ST_LIGHT_HALLWAY', 'ST_LIGHT_LIVING_ROOM', 'ST_LIGHT_DINING_ROOM', 'ST_LIGHT_KITCHEN', 'ST_LIGHT_WASHBASIN', 'ST_LIGHT_KITCHEN_COUNTER', 'ST_LIGHT_KOLARNA', 'ST_LIGHT_SKLEP') AND x.ts < e.te     -- no extra point if the last change is exactly at the end\n) ORDER BY time",
           "timeColumns": [
             "time"
           ]
@@ -130,15 +130,15 @@
     {
       "type": "timeseries",
       "title": "Light on-time per day (hours)",
-      "description": "Intervals with value > 0 between consecutive event rows, per local day. Without the exterior outputs and the stair steps.",
+      "description": "Intervals with value > 0 between consecutive event rows, per local day (any brightness). Without the exterior photocell lamps and the disconnected stairs output.",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "uhalog"
       },
       "gridPos": {
         "x": 0,
-        "y": 21,
-        "w": 24,
+        "y": 18,
+        "w": 12,
         "h": 9
       },
       "fieldConfig": {
@@ -181,8 +181,8 @@
             "uid": "uhalog"
           },
           "queryType": "time series",
-          "rawQueryText": "-- hours on per local day, from events\nWITH q AS (SELECT $__from / 1000 AS f, $__to / 1000 AS t, $__interval_ms / 1000 AS i),\ndays(d0, d1) AS (\n  SELECT s, CAST(strftime('%s', date(s, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER) FROM (SELECT CAST(strftime('%s', date(q.f, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS s FROM q)\n  UNION ALL\n  SELECT d1, CAST(strftime('%s', date(d1, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER) FROM days, q WHERE d1 < q.t\n),\nev AS (\n  SELECT CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 'Loft west' WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 'Loft east 1' WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 'Loft east 2' WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 'Bedroom south' WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 'Bedroom north' WHEN 'ST_LIGHT_BATHROOM' THEN 'Bathroom' WHEN 'ST_LIGHT_STAIRS' THEN 'Stairs' WHEN 'ST_LIGHT_HALLWAY' THEN 'Hallway' WHEN 'ST_LIGHT_LIVING_ROOM' THEN 'Living room' WHEN 'ST_LIGHT_DINING_ROOM' THEN 'Dining room' WHEN 'ST_LIGHT_KITCHEN' THEN 'Kitchen' WHEN 'ST_LIGHT_WASHBASIN' THEN 'Washbasin' WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 'Kitchen counter' WHEN 'ST_LIGHT_KOLARNA' THEN 'Bike shed' WHEN 'ST_LIGHT_SKLEP' THEN 'Cellar' ELSE v.name END AS name, x.ts, x.value, LEAD(x.ts) OVER (PARTITION BY x.var_id ORDER BY x.ts) AS te\n  FROM q, vars v CROSS JOIN events x ON x.var_id = v.id AND x.ts < q.t\n       AND x.ts >= COALESCE((SELECT MAX(e.ts) FROM events e WHERE e.var_id = v.id\n                              AND e.ts <= (SELECT MIN(d0) FROM days)), 0)\n  WHERE v.name IN ('ST_LIGHT_LOFT_WEST', 'ST_LIGHT_LOFT_EAST_1', 'ST_LIGHT_LOFT_EAST_2', 'ST_LIGHT_BEDROOM_SOUTH', 'ST_LIGHT_BEDROOM_NORTH', 'ST_LIGHT_BATHROOM', 'ST_LIGHT_STAIRS', 'ST_LIGHT_HALLWAY', 'ST_LIGHT_LIVING_ROOM', 'ST_LIGHT_DINING_ROOM', 'ST_LIGHT_KITCHEN', 'ST_LIGHT_WASHBASIN', 'ST_LIGHT_KITCHEN_COUNTER', 'ST_LIGHT_KOLARNA', 'ST_LIGHT_SKLEP')\n),\niv AS (\n  SELECT name, ts, COALESCE(te, MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER))) AS te FROM ev, q WHERE value > 0\n)\nSELECT d.d0 AS time, iv.name, SUM(MIN(iv.te, d.d1) - MAX(iv.ts, d.d0)) / 3600.0 AS value\nFROM days d JOIN iv ON iv.ts < d.d1 AND iv.te > d.d0\nGROUP BY 1, 2\nORDER BY 1",
-          "queryText": "-- hours on per local day, from events\nWITH q AS (SELECT $__from / 1000 AS f, $__to / 1000 AS t, $__interval_ms / 1000 AS i),\ndays(d0, d1) AS (\n  SELECT s, CAST(strftime('%s', date(s, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER) FROM (SELECT CAST(strftime('%s', date(q.f, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS s FROM q)\n  UNION ALL\n  SELECT d1, CAST(strftime('%s', date(d1, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER) FROM days, q WHERE d1 < q.t\n),\nev AS (\n  SELECT CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 'Loft west' WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 'Loft east 1' WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 'Loft east 2' WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 'Bedroom south' WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 'Bedroom north' WHEN 'ST_LIGHT_BATHROOM' THEN 'Bathroom' WHEN 'ST_LIGHT_STAIRS' THEN 'Stairs' WHEN 'ST_LIGHT_HALLWAY' THEN 'Hallway' WHEN 'ST_LIGHT_LIVING_ROOM' THEN 'Living room' WHEN 'ST_LIGHT_DINING_ROOM' THEN 'Dining room' WHEN 'ST_LIGHT_KITCHEN' THEN 'Kitchen' WHEN 'ST_LIGHT_WASHBASIN' THEN 'Washbasin' WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 'Kitchen counter' WHEN 'ST_LIGHT_KOLARNA' THEN 'Bike shed' WHEN 'ST_LIGHT_SKLEP' THEN 'Cellar' ELSE v.name END AS name, x.ts, x.value, LEAD(x.ts) OVER (PARTITION BY x.var_id ORDER BY x.ts) AS te\n  FROM q, vars v CROSS JOIN events x ON x.var_id = v.id AND x.ts < q.t\n       AND x.ts >= COALESCE((SELECT MAX(e.ts) FROM events e WHERE e.var_id = v.id\n                              AND e.ts <= (SELECT MIN(d0) FROM days)), 0)\n  WHERE v.name IN ('ST_LIGHT_LOFT_WEST', 'ST_LIGHT_LOFT_EAST_1', 'ST_LIGHT_LOFT_EAST_2', 'ST_LIGHT_BEDROOM_SOUTH', 'ST_LIGHT_BEDROOM_NORTH', 'ST_LIGHT_BATHROOM', 'ST_LIGHT_STAIRS', 'ST_LIGHT_HALLWAY', 'ST_LIGHT_LIVING_ROOM', 'ST_LIGHT_DINING_ROOM', 'ST_LIGHT_KITCHEN', 'ST_LIGHT_WASHBASIN', 'ST_LIGHT_KITCHEN_COUNTER', 'ST_LIGHT_KOLARNA', 'ST_LIGHT_SKLEP')\n),\niv AS (\n  SELECT name, ts, COALESCE(te, MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER))) AS te FROM ev, q WHERE value > 0\n)\nSELECT d.d0 AS time, iv.name, SUM(MIN(iv.te, d.d1) - MAX(iv.ts, d.d0)) / 3600.0 AS value\nFROM days d JOIN iv ON iv.ts < d.d1 AND iv.te > d.d0\nGROUP BY 1, 2\nORDER BY 1",
+          "rawQueryText": "-- hours on per local day, from events\nWITH q AS (SELECT $__from / 1000 AS f, $__to / 1000 AS t, $__interval_ms / 1000 AS i),\ndays(d0, d1) AS (\n  SELECT s, CAST(strftime('%s', date(s, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER) FROM (SELECT CAST(strftime('%s', date(q.f, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS s FROM q)\n  UNION ALL\n  SELECT d1, CAST(strftime('%s', date(d1, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER) FROM days, q WHERE d1 < q.t\n),\nev AS (\n  SELECT CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 'Loft west' WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 'Loft east 1' WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 'Loft east 2' WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 'Bedroom south' WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 'Bedroom north' WHEN 'ST_LIGHT_BATHROOM' THEN 'Bathroom' WHEN 'ST_LIGHT_STAIR_STEPS' THEN 'Stair steps' WHEN 'ST_LIGHT_HALLWAY' THEN 'Hallway' WHEN 'ST_LIGHT_LIVING_ROOM' THEN 'Living room' WHEN 'ST_LIGHT_DINING_ROOM' THEN 'Dining room' WHEN 'ST_LIGHT_KITCHEN' THEN 'Kitchen' WHEN 'ST_LIGHT_WASHBASIN' THEN 'Washbasin' WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 'Kitchen counter' WHEN 'ST_LIGHT_KOLARNA' THEN 'Bike shed' WHEN 'ST_LIGHT_SKLEP' THEN 'Cellar' ELSE v.name END AS name, x.ts, x.value, 1 AS k, LEAD(x.ts) OVER (PARTITION BY x.var_id ORDER BY x.ts) AS te\n  FROM q, vars v CROSS JOIN events x ON x.var_id = v.id AND x.ts < q.t\n       AND x.ts >= COALESCE((SELECT MAX(e.ts) FROM events e WHERE e.var_id = v.id\n                              AND e.ts <= (SELECT MIN(d0) FROM days)), 0)\n  WHERE v.name IN ('ST_LIGHT_LOFT_WEST', 'ST_LIGHT_LOFT_EAST_1', 'ST_LIGHT_LOFT_EAST_2', 'ST_LIGHT_BEDROOM_SOUTH', 'ST_LIGHT_BEDROOM_NORTH', 'ST_LIGHT_BATHROOM', 'ST_LIGHT_STAIR_STEPS', 'ST_LIGHT_HALLWAY', 'ST_LIGHT_LIVING_ROOM', 'ST_LIGHT_DINING_ROOM', 'ST_LIGHT_KITCHEN', 'ST_LIGHT_WASHBASIN', 'ST_LIGHT_KITCHEN_COUNTER', 'ST_LIGHT_KOLARNA', 'ST_LIGHT_SKLEP')\n),\niv AS (\n  SELECT name, ts, COALESCE(te, MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER))) AS te, k FROM ev, q WHERE value > 0\n)\nSELECT d.d0 AS time, iv.name, SUM((MIN(iv.te, d.d1) - MAX(iv.ts, d.d0)) * iv.k) / 3600.0 AS value\nFROM days d JOIN iv ON iv.ts < d.d1 AND iv.te > d.d0\nGROUP BY 1, 2\nORDER BY 1",
+          "queryText": "-- hours on per local day, from events\nWITH q AS (SELECT $__from / 1000 AS f, $__to / 1000 AS t, $__interval_ms / 1000 AS i),\ndays(d0, d1) AS (\n  SELECT s, CAST(strftime('%s', date(s, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER) FROM (SELECT CAST(strftime('%s', date(q.f, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS s FROM q)\n  UNION ALL\n  SELECT d1, CAST(strftime('%s', date(d1, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER) FROM days, q WHERE d1 < q.t\n),\nev AS (\n  SELECT CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 'Loft west' WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 'Loft east 1' WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 'Loft east 2' WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 'Bedroom south' WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 'Bedroom north' WHEN 'ST_LIGHT_BATHROOM' THEN 'Bathroom' WHEN 'ST_LIGHT_STAIR_STEPS' THEN 'Stair steps' WHEN 'ST_LIGHT_HALLWAY' THEN 'Hallway' WHEN 'ST_LIGHT_LIVING_ROOM' THEN 'Living room' WHEN 'ST_LIGHT_DINING_ROOM' THEN 'Dining room' WHEN 'ST_LIGHT_KITCHEN' THEN 'Kitchen' WHEN 'ST_LIGHT_WASHBASIN' THEN 'Washbasin' WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 'Kitchen counter' WHEN 'ST_LIGHT_KOLARNA' THEN 'Bike shed' WHEN 'ST_LIGHT_SKLEP' THEN 'Cellar' ELSE v.name END AS name, x.ts, x.value, 1 AS k, LEAD(x.ts) OVER (PARTITION BY x.var_id ORDER BY x.ts) AS te\n  FROM q, vars v CROSS JOIN events x ON x.var_id = v.id AND x.ts < q.t\n       AND x.ts >= COALESCE((SELECT MAX(e.ts) FROM events e WHERE e.var_id = v.id\n                              AND e.ts <= (SELECT MIN(d0) FROM days)), 0)\n  WHERE v.name IN ('ST_LIGHT_LOFT_WEST', 'ST_LIGHT_LOFT_EAST_1', 'ST_LIGHT_LOFT_EAST_2', 'ST_LIGHT_BEDROOM_SOUTH', 'ST_LIGHT_BEDROOM_NORTH', 'ST_LIGHT_BATHROOM', 'ST_LIGHT_STAIR_STEPS', 'ST_LIGHT_HALLWAY', 'ST_LIGHT_LIVING_ROOM', 'ST_LIGHT_DINING_ROOM', 'ST_LIGHT_KITCHEN', 'ST_LIGHT_WASHBASIN', 'ST_LIGHT_KITCHEN_COUNTER', 'ST_LIGHT_KOLARNA', 'ST_LIGHT_SKLEP')\n),\niv AS (\n  SELECT name, ts, COALESCE(te, MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER))) AS te, k FROM ev, q WHERE value > 0\n)\nSELECT d.d0 AS time, iv.name, SUM((MIN(iv.te, d.d1) - MAX(iv.ts, d.d0)) * iv.k) / 3600.0 AS value\nFROM days d JOIN iv ON iv.ts < d.d1 AND iv.te > d.d0\nGROUP BY 1, 2\nORDER BY 1",
           "timeColumns": [
             "time"
           ]
@@ -192,17 +192,81 @@
       "id": 3
     },
     {
+      "type": "timeseries",
+      "title": "Light energy per day (kWh)",
+      "description": "From the battery: on-time x brightness % x measured power (YAML power_w) / 0.9 (DC/DC). The sum is the Lights category of UHA Energy.",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "uhalog"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 18,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisSoftMin": null,
+            "barAlignment": 1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "displayName": "${__field.labels.name}",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "uhalog"
+          },
+          "queryType": "time series",
+          "rawQueryText": "-- kWh from the battery per local day, from events\nWITH q AS (SELECT $__from / 1000 AS f, $__to / 1000 AS t, $__interval_ms / 1000 AS i),\ndays(d0, d1) AS (\n  SELECT s, CAST(strftime('%s', date(s, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER) FROM (SELECT CAST(strftime('%s', date(q.f, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS s FROM q)\n  UNION ALL\n  SELECT d1, CAST(strftime('%s', date(d1, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER) FROM days, q WHERE d1 < q.t\n),\nev AS (\n  SELECT CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 'Loft west' WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 'Loft east 1' WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 'Loft east 2' WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 'Bedroom south' WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 'Bedroom north' WHEN 'ST_LIGHT_BATHROOM' THEN 'Bathroom' WHEN 'ST_LIGHT_STAIR_STEPS' THEN 'Stair steps' WHEN 'ST_LIGHT_HALLWAY' THEN 'Hallway' WHEN 'ST_LIGHT_LIVING_ROOM' THEN 'Living room' WHEN 'ST_LIGHT_DINING_ROOM' THEN 'Dining room' WHEN 'ST_LIGHT_KITCHEN' THEN 'Kitchen' WHEN 'ST_LIGHT_WASHBASIN' THEN 'Washbasin' WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 'Kitchen counter' WHEN 'ST_LIGHT_KOLARNA' THEN 'Bike shed' WHEN 'ST_LIGHT_SKLEP' THEN 'Cellar' ELSE v.name END AS name, x.ts, x.value, x.value * (CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 22.2 WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 17.6 WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 18.3 WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 7.6 WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 8.9 WHEN 'ST_LIGHT_BATHROOM' THEN 17.1 WHEN 'ST_LIGHT_STAIR_STEPS' THEN 25.6 WHEN 'ST_LIGHT_HALLWAY' THEN 20.3 WHEN 'ST_LIGHT_LIVING_ROOM' THEN 8.5 WHEN 'ST_LIGHT_DINING_ROOM' THEN 7.2 WHEN 'ST_LIGHT_KITCHEN' THEN 10.2 WHEN 'ST_LIGHT_WASHBASIN' THEN 8.0 WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 30.5 WHEN 'ST_LIGHT_KOLARNA' THEN 24.0 WHEN 'ST_LIGHT_SKLEP' THEN 24.0 END) / 100.0 / 0.9 / 1000.0 AS k, LEAD(x.ts) OVER (PARTITION BY x.var_id ORDER BY x.ts) AS te\n  FROM q, vars v CROSS JOIN events x ON x.var_id = v.id AND x.ts < q.t\n       AND x.ts >= COALESCE((SELECT MAX(e.ts) FROM events e WHERE e.var_id = v.id\n                              AND e.ts <= (SELECT MIN(d0) FROM days)), 0)\n  WHERE v.name IN ('ST_LIGHT_LOFT_WEST', 'ST_LIGHT_LOFT_EAST_1', 'ST_LIGHT_LOFT_EAST_2', 'ST_LIGHT_BEDROOM_SOUTH', 'ST_LIGHT_BEDROOM_NORTH', 'ST_LIGHT_BATHROOM', 'ST_LIGHT_STAIR_STEPS', 'ST_LIGHT_HALLWAY', 'ST_LIGHT_LIVING_ROOM', 'ST_LIGHT_DINING_ROOM', 'ST_LIGHT_KITCHEN', 'ST_LIGHT_WASHBASIN', 'ST_LIGHT_KITCHEN_COUNTER', 'ST_LIGHT_KOLARNA', 'ST_LIGHT_SKLEP')\n),\niv AS (\n  SELECT name, ts, COALESCE(te, MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER))) AS te, k FROM ev, q WHERE value > 0\n)\nSELECT d.d0 AS time, iv.name, SUM((MIN(iv.te, d.d1) - MAX(iv.ts, d.d0)) * iv.k) / 3600.0 AS value\nFROM days d JOIN iv ON iv.ts < d.d1 AND iv.te > d.d0\nGROUP BY 1, 2\nORDER BY 1",
+          "queryText": "-- kWh from the battery per local day, from events\nWITH q AS (SELECT $__from / 1000 AS f, $__to / 1000 AS t, $__interval_ms / 1000 AS i),\ndays(d0, d1) AS (\n  SELECT s, CAST(strftime('%s', date(s, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER) FROM (SELECT CAST(strftime('%s', date(q.f, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS s FROM q)\n  UNION ALL\n  SELECT d1, CAST(strftime('%s', date(d1, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER) FROM days, q WHERE d1 < q.t\n),\nev AS (\n  SELECT CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 'Loft west' WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 'Loft east 1' WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 'Loft east 2' WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 'Bedroom south' WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 'Bedroom north' WHEN 'ST_LIGHT_BATHROOM' THEN 'Bathroom' WHEN 'ST_LIGHT_STAIR_STEPS' THEN 'Stair steps' WHEN 'ST_LIGHT_HALLWAY' THEN 'Hallway' WHEN 'ST_LIGHT_LIVING_ROOM' THEN 'Living room' WHEN 'ST_LIGHT_DINING_ROOM' THEN 'Dining room' WHEN 'ST_LIGHT_KITCHEN' THEN 'Kitchen' WHEN 'ST_LIGHT_WASHBASIN' THEN 'Washbasin' WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 'Kitchen counter' WHEN 'ST_LIGHT_KOLARNA' THEN 'Bike shed' WHEN 'ST_LIGHT_SKLEP' THEN 'Cellar' ELSE v.name END AS name, x.ts, x.value, x.value * (CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 22.2 WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 17.6 WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 18.3 WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 7.6 WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 8.9 WHEN 'ST_LIGHT_BATHROOM' THEN 17.1 WHEN 'ST_LIGHT_STAIR_STEPS' THEN 25.6 WHEN 'ST_LIGHT_HALLWAY' THEN 20.3 WHEN 'ST_LIGHT_LIVING_ROOM' THEN 8.5 WHEN 'ST_LIGHT_DINING_ROOM' THEN 7.2 WHEN 'ST_LIGHT_KITCHEN' THEN 10.2 WHEN 'ST_LIGHT_WASHBASIN' THEN 8.0 WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 30.5 WHEN 'ST_LIGHT_KOLARNA' THEN 24.0 WHEN 'ST_LIGHT_SKLEP' THEN 24.0 END) / 100.0 / 0.9 / 1000.0 AS k, LEAD(x.ts) OVER (PARTITION BY x.var_id ORDER BY x.ts) AS te\n  FROM q, vars v CROSS JOIN events x ON x.var_id = v.id AND x.ts < q.t\n       AND x.ts >= COALESCE((SELECT MAX(e.ts) FROM events e WHERE e.var_id = v.id\n                              AND e.ts <= (SELECT MIN(d0) FROM days)), 0)\n  WHERE v.name IN ('ST_LIGHT_LOFT_WEST', 'ST_LIGHT_LOFT_EAST_1', 'ST_LIGHT_LOFT_EAST_2', 'ST_LIGHT_BEDROOM_SOUTH', 'ST_LIGHT_BEDROOM_NORTH', 'ST_LIGHT_BATHROOM', 'ST_LIGHT_STAIR_STEPS', 'ST_LIGHT_HALLWAY', 'ST_LIGHT_LIVING_ROOM', 'ST_LIGHT_DINING_ROOM', 'ST_LIGHT_KITCHEN', 'ST_LIGHT_WASHBASIN', 'ST_LIGHT_KITCHEN_COUNTER', 'ST_LIGHT_KOLARNA', 'ST_LIGHT_SKLEP')\n),\niv AS (\n  SELECT name, ts, COALESCE(te, MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER))) AS te, k FROM ev, q WHERE value > 0\n)\nSELECT d.d0 AS time, iv.name, SUM((MIN(iv.te, d.d1) - MAX(iv.ts, d.d0)) * iv.k) / 3600.0 AS value\nFROM days d JOIN iv ON iv.ts < d.d1 AND iv.te > d.d0\nGROUP BY 1, 2\nORDER BY 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "timeFrom": "30d",
+      "id": 4
+    },
+    {
       "type": "row",
       "title": "Blinds",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 30,
+        "y": 27,
         "w": 24,
         "h": 1
       },
       "panels": [],
-      "id": 4
+      "id": 5
     },
     {
       "type": "state-timeline",
@@ -214,7 +278,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 28,
         "w": 24,
         "h": 8
       },
@@ -320,7 +384,7 @@
           ]
         }
       ],
-      "id": 5
+      "id": 6
     },
     {
       "type": "row",
@@ -328,12 +392,12 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 39,
+        "y": 36,
         "w": 24,
         "h": 1
       },
       "panels": [],
-      "id": 6
+      "id": 7
     },
     {
       "type": "state-timeline",
@@ -345,7 +409,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 40,
+        "y": 37,
         "w": 24,
         "h": 14
       },
@@ -460,7 +524,7 @@
           ]
         }
       ],
-      "id": 7
+      "id": 8
     },
     {
       "type": "row",
@@ -468,12 +532,12 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 54,
+        "y": 51,
         "w": 24,
         "h": 1
       },
       "panels": [],
-      "id": 8
+      "id": 9
     },
     {
       "type": "state-timeline",
@@ -485,7 +549,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 55,
+        "y": 52,
         "w": 24,
         "h": 6
       },
@@ -573,7 +637,7 @@
           ]
         }
       ],
-      "id": 9
+      "id": 10
     },
     {
       "type": "state-timeline",
@@ -585,7 +649,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 61,
+        "y": 58,
         "w": 24,
         "h": 6
       },
@@ -718,7 +782,7 @@
           ]
         }
       ],
-      "id": 10
+      "id": 11
     },
     {
       "type": "timeseries",
@@ -730,7 +794,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 67,
+        "y": 64,
         "w": 24,
         "h": 7
       },
@@ -777,7 +841,7 @@
           ]
         }
       ],
-      "id": 11
+      "id": 12
     },
     {
       "type": "timeseries",
@@ -789,7 +853,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 74,
+        "y": 71,
         "w": 12,
         "h": 8
       },
@@ -849,7 +913,7 @@
           ]
         }
       ],
-      "id": 12
+      "id": 13
     },
     {
       "type": "timeseries",
@@ -861,7 +925,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 74,
+        "y": 71,
         "w": 12,
         "h": 8
       },
@@ -921,7 +985,7 @@
           ]
         }
       ],
-      "id": 13
+      "id": 14
     },
     {
       "type": "timeseries",
@@ -933,7 +997,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 82,
+        "y": 79,
         "w": 12,
         "h": 8
       },
@@ -978,7 +1042,7 @@
           ]
         }
       ],
-      "id": 14
+      "id": 15
     },
     {
       "type": "timeseries",
@@ -990,7 +1054,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 82,
+        "y": 79,
         "w": 12,
         "h": 8
       },
@@ -1035,7 +1099,7 @@
           ]
         }
       ],
-      "id": 15
+      "id": 16
     },
     {
       "type": "row",
@@ -1043,12 +1107,12 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 90,
+        "y": 87,
         "w": 24,
         "h": 1
       },
       "panels": [],
-      "id": 16
+      "id": 17
     },
     {
       "type": "state-timeline",
@@ -1060,7 +1124,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 91,
+        "y": 88,
         "w": 24,
         "h": 5
       },
@@ -1148,7 +1212,7 @@
           ]
         }
       ],
-      "id": 17
+      "id": 18
     },
     {
       "type": "state-timeline",
@@ -1160,7 +1224,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 96,
+        "y": 93,
         "w": 24,
         "h": 6
       },
@@ -1338,7 +1402,7 @@
           ]
         }
       ],
-      "id": 18
+      "id": 19
     },
     {
       "type": "timeseries",
@@ -1350,7 +1414,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 102,
+        "y": 99,
         "w": 24,
         "h": 7
       },
@@ -1397,7 +1461,7 @@
           ]
         }
       ],
-      "id": 19
+      "id": 20
     },
     {
       "type": "row",
@@ -1405,12 +1469,12 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 109,
+        "y": 106,
         "w": 24,
         "h": 1
       },
       "panels": [],
-      "id": 20
+      "id": 21
     },
     {
       "type": "state-timeline",
@@ -1422,7 +1486,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 110,
+        "y": 107,
         "w": 24,
         "h": 6
       },
@@ -1537,7 +1601,7 @@
           ]
         }
       ],
-      "id": 21
+      "id": 22
     },
     {
       "type": "state-timeline",
@@ -1549,7 +1613,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 116,
+        "y": 113,
         "w": 24,
         "h": 6
       },
@@ -1682,7 +1746,7 @@
           ]
         }
       ],
-      "id": 22
+      "id": 23
     },
     {
       "type": "timeseries",
@@ -1694,7 +1758,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 122,
+        "y": 119,
         "w": 24,
         "h": 7
       },
@@ -1741,7 +1805,7 @@
           ]
         }
       ],
-      "id": 23
+      "id": 24
     },
     {
       "type": "timeseries",
@@ -1753,7 +1817,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 129,
+        "y": 126,
         "w": 24,
         "h": 7
       },
@@ -1800,7 +1864,7 @@
           ]
         }
       ],
-      "id": 24
+      "id": 25
     }
   ],
   "templating": {

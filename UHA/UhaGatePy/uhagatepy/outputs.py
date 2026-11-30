@@ -124,5 +124,7 @@ def build_uha2_json(store: Store, defs: VarsFile, mono: float, unix_time: int) -
             entry["enum_name"] = defs.enums[d.enum].get(reading.value) if reading.value is not None else None
         if d.send == "on_change":
             entry["on_change"] = True   # sent on change + 20 s refresh: a large age_s is normal, `valid` tells
+        if d.power_w is not None:
+            entry["power_w"] = d.power_w   # light power at 100 % (W): the web computes the lights consumption
         variables[d.name] = entry
     return to_json_compact({"UnixTime": unix_time, "YamlVersion": defs.version, "Vars": variables})
