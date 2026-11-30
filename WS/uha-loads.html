@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>UHA</title>
-  <link rel="stylesheet" href="css/uha.css?v=20261130a">
+  <link rel="stylesheet" href="css/uha.css?v=20261130b">
 </head>
 <body>
-<script src="js/uha-common.js?v=20261130a"></script>
+<script src="js/uha-common.js?v=20261130b"></script>
 <script>
 // Inverters: name = state variable (dictionary name), power / today from a meter, rated power W.
 // The Victron has no own meter yet: it shows the workshop heating meter (its only load today). When it gets its
@@ -50,7 +50,10 @@ UHA.start(U => {
     `<tr class="${U.ageClass(`POW_${id}_W`)}"><td>${U.vshort(`POW_${id}_W`)}</td><td class="n">${U.show(`POW_${id}_W`)}</td>` +
     `<td class="n">${U.show(`CONS_${id}_WH`)}</td></tr>`).join('') +
     DERIVED.map(x => `<tr class="${U.calcClass(x.pow)}"><td>${U.t(x.label)}</td><td class="n">${U.format(U.calc(x.pow, x.fn), 'W')}</td>` +
-      `<td class="n">${U.format(U.calc(x.cons, (...v) => x.fn(...v) / 1000), 'kWh')}</td></tr>`).join('');
+      `<td class="n">${U.format(U.calc(x.cons, (...v) => x.fn(...v) / 1000), 'kWh')}</td></tr>`).join('') +
+    // not measured, computed: power only (no history on the web for today's energy; Grafana has it)
+    [['mon.loads.lights', U.lightsW(), U.lightNames()], ['mon.loads.recu', U.recuW(), U.RECU_FAN_NAMES]].map(([label, w, names]) =>
+      `<tr class="${w === null ? 'bad' : U.calcClass(names)}"><td>${U.t(label)}</td><td class="n">${U.format(w, 'W', 0)}</td><td class="n">–</td></tr>`).join('');
 
   // today's consumption per circuit as bars (relative to the largest)
   const today = present.map(id => [U.vshort(`CONS_${id}_WH`), U.num(`CONS_${id}_WH`)])
@@ -67,7 +70,7 @@ UHA.start(U => {
     U.card(U.t('mon.loads.circuits'), `<table class="t"><tr><th>${U.t('mon.loads.circuit')}</th><th class="n">${U.t('mon.loads.power')}</th>` +
       `<th class="n">${U.t('mon.home.today')}</th></tr>${rows}</table>` +
       (bars ? `<div class="hbars"><h3>${U.t('mon.loads.todaybars')}</h3>${bars}</div>` : ''), { cls: 'load' }) +
-    `</div><p class="note">${U.t('mon.loads.note')} ${U.t('mon.loads.victronnote')} <a href="uha-detail.html#loads">${U.t('mon.loads.more')}</a></p>`;
+    `</div><p class="note">${U.t('mon.loads.note')} ${U.t('mon.loads.victronnote')} ${U.t('mon.loads.computednote')} <a href="uha-detail.html#loads">${U.t('mon.loads.more')}</a></p>`;
 });
 </script>
 </body>

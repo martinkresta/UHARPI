@@ -33,6 +33,14 @@
   U.LVDC_NAMES = ['BMS1_CURRENT_A', 'AXPERT_BAT_CURRENT_A', 'POW_WS_HEATING_W', 'STRG2_VOLTAGE_V'];
   U.lvdcA = U => U.calc(U.LVDC_NAMES, (p, a, h, v) => p - a + h / 0.9 / v);
   U.lvdcW = U => U.calc(U.LVDC_NAMES, (p, a, h, v) => (p - a) * v + h / 0.9);
+  // Not measured, computed loads (same constants as Grafana, UHA/Grafana/make_dashboards.py):
+  // lights from the battery = sum(state % / 100 x power_w) / U.DCDC_EFF; power_w = light power at 100 % from the
+  // YAML (measured at the DC/DC output), per variable in uha2.json; lights with power_w 0 are not counted.
+  U.DCDC_EFF = 0.90;                       // 12 V and 24 V DC/DC converters
+  // RECU fans (48 V, house DC bus, no DC/DC): ONE fan at PWM p %: 2.38 + 69.7 x (p / 100)^2.54 W, 0 when stopped;
+  // fitted to Martin's measurement (battery 53.1 V, both fans at the same PWM). RECU electronics not included.
+  U.RECU_FAN = [2.38, 69.7, 2.54];
+  U.RECU_FAN_NAMES = ['RECU_FAN_F', 'RECU_FAN_WASTE'];
 
   // [href, text key, sub-entry (schematic) of the page above]
   const NAV = [
@@ -224,6 +232,15 @@
   /* value computed from several variables: fn(values) or null if one of them is missing / invalid */
   U.calc = (names, fn) => { const v = names.map(U.num); return v.some(x => x === null) ? null : fn(...v); };
   U.calcClass = names => { const c = names.map(U.ageClass); return c.includes('bad') ? 'bad' : c.includes('old') ? 'old' : ''; };
+  /* computed loads (constants above): names of the counted lights (power_w > 0 in uha2.json), battery power of the
+     lights / of both RECU fans in W, null if an input is invalid (or the gateway does not send power_w yet) */
+  U.lightNames = () => Object.keys(vars).filter(n => vars[n] && vars[n].power_w > 0);
+  U.lightsW = () => {
+    const names = U.lightNames();
+    return names.length ? U.calc(names, (...p) => p.reduce((a, x, i) => a + x / 100 * vars[names[i]].power_w, 0) / U.DCDC_EFF) : null;
+  };
+  U.fanW = p => (p > 0 ? U.RECU_FAN[0] + U.RECU_FAN[1] * Math.pow(p / 100, U.RECU_FAN[2]) : 0);
+  U.recuW = () => U.calc(U.RECU_FAN_NAMES, (f, w) => U.fanW(f) + U.fanW(w));
   /* row with a computed value; unit 'Wh' is shown as kWh */
   U.calcRow = function (label, names, fn, unit) {
     let x = U.calc(names, fn);
