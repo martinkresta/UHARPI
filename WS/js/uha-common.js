@@ -24,6 +24,10 @@
   U.TEMP_HOT_C = 70;           // ... red at or above
   U.AIR_COLD_C = 0;            // air colour scale (RECU ducts): blue at or below ...
   U.AIR_HOT_C = 25;            // ... red at or above
+  // Last valid value kept on screen (grey) after a variable turns invalid, per unit, seconds. Slow values only:
+  // DS18B20 read errors make temperatures invalid for 15-60 s many times a day (UHA_COMMON KnownIssues KI-006).
+  // Display only: U.num (calculations) still returns null for an invalid value.
+  U.HOLD_S = { '°C': 600 };
   // LVDC link house -> workshop, ESTIMATE (+ = house -> workshop) from the workshop bus balance: pack current -
   // Axpert battery current + Victron DC input (AC / 0.9); same formula as Grafana "Storages power" and the energy scheme
   U.LVDC_NAMES = ['BMS1_CURRENT_A', 'AXPERT_BAT_CURRENT_A', 'POW_WS_HEATING_W', 'STRG2_VOLTAGE_V'];
@@ -141,6 +145,22 @@
 
   /* ---------- data access ---------- */
   let vars = {}, status = null, uha = null, usingSample = false, lastUnix = null, lastChange = Date.now();
+  const held = {};   // name -> {value, t}: last valid value of a U.HOLD_S variable and when it was received (ms)
+  function remember() {
+    const now = Date.now();
+    for (const n in vars) {
+      const v = vars[n];
+      if (v && v.valid && typeof v.value === 'number' && U.HOLD_S[v.unit]) held[n] = { value: v.value, t: now - (v.age_s || 0) * 1000 };
+    }
+  }
+  /* number for display: the valid value, or the held last valid one (U.held); never for calculations */
+  U.numShow = n => { const x = U.num(n); return x !== null ? x : U.held(n); };
+  /* last valid value of an invalid variable while within U.HOLD_S of its unit, else null */
+  U.held = function (n) {
+    const v = vars[n], h = held[n];
+    if (!v || !h || !U.HOLD_S[v.unit]) return null;
+    return Date.now() - h.t <= U.HOLD_S[v.unit] * 1000 ? h.value : null;
+  };
 
   U.get = n => vars[n];
   U.num = n => { const v = vars[n]; return v && v.valid && typeof v.value === 'number' ? v.value : null; };
@@ -157,15 +177,20 @@
     return U.fmtNum(x, d) + (unit ? ' ' + unit : '');
   };
 
-  /* {text, num, unit} for a variable; Wh -> kWh unless o.kwh === false; invalid -> null unless o.force */
+  /* {text, num, unit} for a variable; Wh -> kWh unless o.kwh === false; invalid -> null unless o.force, or the
+     last valid value while held (U.HOLD_S; shown grey: U.ageClass is 'bad' for an invalid variable) */
   U.parts = function (n, o) {
     o = o || {};
     const v = vars[n];
     if (!v || v.value === null || v.value === undefined) return null;
-    if (v.valid === false && !o.force) return null;
+    let x = v.value;
+    if (v.valid === false && !o.force) {
+      x = U.held(n);
+      if (x === null) return null;
+    }
     if (typeof v.value === 'boolean') { const s = U.t(v.value ? 'mon.val.yes' : 'mon.val.no'); return { text: s, num: s, unit: '' }; }
     if (v.enum_name !== undefined || T.var_enums[n]) { const s = U.enumText(n); return { text: s, num: s, unit: '' }; }
-    let x = v.value, unit = o.unit !== undefined ? o.unit : v.unit;
+    let unit = o.unit !== undefined ? o.unit : v.unit;
     if (unit === 'Wh' && o.kwh !== false) { x /= 1000; unit = 'kWh'; }
     const num = U.fmtNum(x, o.d === undefined ? defDecimals(unit) : o.d);
     return { text: num + (unit ? ' ' + unit : ''), num, unit };
@@ -249,7 +274,7 @@
     o = o || {};
     const id = 'tankg' + (++tankSeq), n = 6, pad = h * 0.06, step = (h - 2 * pad) / (n - 1);
     const lv = [];
-    for (let i = n; i >= 1; i--) lv.push({ i, t: U.num(`TEMP_TANK_${i}_C`), cls: U.ageClass(`TEMP_TANK_${i}_C`), yy: y + pad + (n - i) * step });
+    for (let i = n; i >= 1; i--) lv.push({ i, t: U.numShow(`TEMP_TANK_${i}_C`), cls: U.ageClass(`TEMP_TANK_${i}_C`), yy: y + pad + (n - i) * step });
     const stops = lv.filter(l => l.t !== null).map(l => `<stop offset="${((l.yy - y) / h).toFixed(3)}" stop-color="${U.tempColor(l.t)}"/>`).join('');
     const fs = o.fs || 15;
     const texts = lv.map(l => `<text class="lbl" x="${x + 8}" y="${(l.yy + fs * 0.35).toFixed(1)}" style="font-size:${fs * 0.8}px">${l.i}</text>` +
@@ -343,6 +368,7 @@
       try {
         const [u, s] = await Promise.all([getJson('uha2.json'), opts.status ? getJson('uha_status.json') : [null, false]]);
         uha = u[0]; usingSample = u[1]; vars = uha.Vars || {}; status = s[0];
+        remember();
         if (uha.UnixTime !== lastUnix) { lastUnix = uha.UnixTime; lastChange = Date.now(); }
       } catch (e) {
         if (opts.onError && !uha) opts.onError(e);

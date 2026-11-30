@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>UHA</title>
-  <link rel="stylesheet" href="css/uha.css?v=20261122c">
+  <link rel="stylesheet" href="css/uha.css?v=20261130a">
 </head>
 <body>
-<script src="js/uha-common.js?v=20261122c"></script>
+<script src="js/uha-common.js?v=20261130a"></script>
 <script>
 // Home: compact cards, must fit 360 x 640 CSS px without scrolling (2 columns of small cards on phones).
 UHA.start(U => {
@@ -54,7 +54,7 @@ UHA.start(U => {
   const load = big('LOAD_W') + kvVar(U.t('mon.home.today'), 'CONS_TODAY_WH') + kvVar(U.vmeasure('LOAD_A'), 'LOAD_A', true);
 
   // --- Heat: tank max, heat energy, water consumption (cold + hot)
-  const tanks = [1, 2, 3, 4, 5, 6].map(i => U.num(`TEMP_TANK_${i}_C`)).filter(x => x !== null);
+  const tanks = [1, 2, 3, 4, 5, 6].map(i => U.numShow(`TEMP_TANK_${i}_C`)).filter(x => x !== null);
   const tankMax = tanks.length ? Math.max(...tanks) : null;
   const heat = `<div class="hsub">${U.t('mon.home.tankmax')}</div>` +
     big(null, tankMax === null ? null : { num: U.fmtNum(tankMax, 1), unit: '°C' }) +
