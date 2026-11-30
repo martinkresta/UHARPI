@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>UHA</title>
-  <link rel="stylesheet" href="css/uha.css?v=20261122c">
+  <link rel="stylesheet" href="css/uha.css?v=20261130a">
 </head>
 <body>
-<script src="js/uha-common.js?v=20261122c"></script>
+<script src="js/uha-common.js?v=20261130a"></script>
 <script>
 // Compact tank: narrow vertical tank, 6 bands (layer 6 top ... 1 bottom) coloured by temperature, value in each band
 const TANK = { w: 84, h: 176, pad: 4 };
@@ -15,7 +15,7 @@ function compactTank(U) {
   const { w, h, pad } = TANK, band = (h - 2 * pad) / 6;
   let s = '';
   for (let i = 6; i >= 1; i--) {
-    const n = `TEMP_TANK_${i}_C`, t = U.num(n), y = pad + (6 - i) * band;
+    const n = `TEMP_TANK_${i}_C`, t = U.numShow(n), y = pad + (6 - i) * band;
     s += `<rect x="${pad}" y="${y.toFixed(1)}" width="${w - 2 * pad}" height="${(band + 0.5).toFixed(1)}" fill="${U.tempColor(t)}"${U.ageClass(n) === 'bad' ? ' opacity=".4"' : ''}/>` +
       `<text x="${w / 2}" y="${(y + band / 2 + 5).toFixed(1)}" text-anchor="middle">${t === null ? '–' : U.fmtNum(t, 1) + '°'}</text>`;
   }
