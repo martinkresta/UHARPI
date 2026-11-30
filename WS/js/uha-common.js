@@ -28,11 +28,20 @@
   // DS18B20 read errors make temperatures invalid for 15-60 s many times a day (UHA_COMMON KnownIssues KI-006).
   // Display only: U.num (calculations) still returns null for an invalid value.
   U.HOLD_S = { '°C': 600 };
-  // LVDC link house -> workshop, ESTIMATE (+ = house -> workshop) from the workshop bus balance: pack current -
-  // Axpert battery current + Victron DC input (AC / 0.9); same formula as Grafana "Storages power" and the energy scheme
-  U.LVDC_NAMES = ['BMS1_CURRENT_A', 'AXPERT_BAT_CURRENT_A', 'POW_WS_HEATING_W', 'STRG2_VOLTAGE_V'];
-  U.lvdcA = U => U.calc(U.LVDC_NAMES, (p, a, h, v) => p - a + h / 0.9 / v);
-  U.lvdcW = U => U.calc(U.LVDC_NAMES, (p, a, h, v) => (p - a) * v + h / 0.9);
+  // LVDC link house -> workshop, ESTIMATE (+ = house -> workshop) from the voltage difference of the two storages
+  // (BMS total voltages, house 5 mV / workshop 10 mV steps) over the cable, corrected for the drop between each pack's
+  // BMS and its bus (pack current x r) and for the calibration offset of the two BMS. Constants fitted on 15 days of
+  // minute data (2026-11-15..30, tasks/lvdc_voltage_estimate.md); same formula as Grafana (make_dashboards.py).
+  // Replaces the workshop-balance estimate (BMS1 - Axpert battery current), whose Axpert current comes in whole A.
+  U.LVDC = { R: 0.0381, OFF_V: 0.0161, R220: 0.0045, R80: 0.0029, RWS: 0.0007 };
+  // Required inputs. BMS2 (220 Ah) invalid -> null: STRG1_VOLTAGE_V is that BMS's voltage and stays frozen then
+  // (KnownIssues KI-004). BMS3 (80 Ah, ~3 % invalid, KI-003) is optional: its term counts 0 then (< ~1.5 A error).
+  U.LVDC_NAMES = ['STRG1_VOLTAGE_V', 'STRG2_VOLTAGE_V', 'BMS2_CURRENT_A', 'BMS1_CURRENT_A'];
+  const lvdcI = (u1, u2, i220, iws) => (u1 - u2 - U.LVDC.OFF_V + U.LVDC.R220 * i220 +
+    U.LVDC.R80 * (U.num('BMS3_CURRENT_A') ?? 0) - U.LVDC.RWS * iws) / U.LVDC.R;
+  U.lvdcA = U => U.calc(U.LVDC_NAMES, lvdcI);
+  // power at the workshop end (default) or at the house end (side 1; differs by the cable loss I^2 R)
+  U.lvdcW = (U, side) => U.calc(U.LVDC_NAMES, (u1, u2, ...i) => lvdcI(u1, u2, ...i) * (side === 1 ? u1 : u2));
   // Not measured, computed loads (same constants as Grafana, UHA/Grafana/make_dashboards.py):
   // lights from the battery = sum(state % / 100 x power_w) / U.DCDC_EFF; power_w = light power at 100 % from the
   // YAML (measured at the DC/DC output), per variable in uha2.json; lights with power_w 0 are not counted.

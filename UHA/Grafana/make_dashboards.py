@@ -474,12 +474,15 @@ def with_other(total, col):
 INVERTERS = [("Inverter 300 W", "POW_AC300_W"), ("Inverter 3 kW", "POW_AC3KW_W"), ("Inverter 5 kW", "POW_AC5KW_W"),
              ("Axpert 8 kW", "POW_AXPERT_W"), ("Victron 2 kW", "POW_WS_HEATING_W")]
 
-# LVDC link house -> workshop (estimate, positive = house -> workshop) from the workshop bus balance:
-# pack + Victron DC input = Axpert battery current + link. Both currents are + when charging (checked on the data
-# of 2026-11-20/21: sunny hours both +, night Axpert 0 and pack -). The Victron (air conditioner) takes up to ~1 kW
-# from the workshop bus: without it the estimate was off by up to 20 A against the voltage difference of the two
-# storages; with its AC power / 0.9 it matches (12:30: +1.7 A vs +2.6 A from (STRG1_V - STRG2_V) / 0.05 ohm).
-LVDC_W = "({BMS1_CURRENT_A} - {AXPERT_BAT_CURRENT_A}) * {STRG2_VOLTAGE_V} + {POW_WS_HEATING_W} / 0.9"
+# LVDC link house -> workshop (estimate, positive = house -> workshop) from the voltage difference of the two
+# storages over the cable (R 0.0381 ohm), corrected for the drop between each pack BMS and its bus (pack current x r)
+# and the calibration offset of the BMS (16 mV). Fitted on 15 days of minute data (2026-11-15..30), same constants as
+# WS/js/uha-common.js (U.LVDC), see tasks/lvdc_voltage_estimate.md. Replaced the workshop-balance estimate
+# (BMS1 - Axpert battery current, the Axpert current comes in whole A). Power at the workshop end. BMS3 (80 Ah)
+# is optional (term 0 while invalid); BMS2 invalid -> null (STRG1_VOLTAGE_V is frozen then, KI-004).
+LVDC_A = ("({STRG1_VOLTAGE_V} - {STRG2_VOLTAGE_V} - 0.0161 + 0.0045 * {BMS2_CURRENT_A} + 0.0029 * COALESCE({BMS3_CURRENT_A}, 0)"
+          " - 0.0007 * {BMS1_CURRENT_A}) / 0.0381")
+LVDC_W = f"({LVDC_A}) * {{STRG2_VOLTAGE_V}}"
 
 
 def energy_dashboard():
@@ -525,9 +528,8 @@ def energy_dashboard():
                       "Workshop PV": "#96d98d", "House load": LOAD, "Workshop load": "#ff7383",
                       "LVDC link ≈": "#5794f2"},
               desc="Storage + = charging. House = ELECON, workshop = ELECON_D. LVDC link ≈ = ESTIMATE of the "
-                   "power house -> workshop (+) through the cable: (workshop pack current - Axpert battery "
-                   "current) x workshop voltage + Victron AC power / 0.9; workshop DC lights and the pack heater "
-                   "neglected (a few A), Axpert currents in 1 A steps."),
+                   "power house -> workshop (+) through the cable from the voltage difference of the two storages "
+                   "(R 0.038 ohm, corrected for the pack currents and the BMS offset; about +-1 A on minute means)."),
     ])
 
 

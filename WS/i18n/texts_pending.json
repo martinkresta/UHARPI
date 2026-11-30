@@ -162,8 +162,8 @@
    "en": "Energy flow overview – house and workshop"
   },
   "mon.scheme.energy_note": {
-   "cz": "Pohyblivé čárky ukazují směr toku (od 20 W), rychlost roste s výkonem. Spotřeba = místní FV − nabíjení úložiště ∓ propoj LVDC. Propoj LVDC je odhad (≈) z proudů dílny. Šedé = neplatná nebo stará data.",
-   "en": "Moving dashes show the flow direction (from 20 W), faster with more power. Load = local PV − storage charging ∓ LVDC link. The LVDC link is an estimate (≈) from the workshop currents. Grey = invalid or old data."
+   "cz": "Pohyblivé čárky ukazují směr toku (od 20 W), rychlost roste s výkonem. Spotřeba = místní FV − nabíjení úložiště ∓ propoj LVDC. Propoj LVDC je odhad (≈) z rozdílu napětí obou úložišť. Šedé = neplatná nebo stará data.",
+   "en": "Moving dashes show the flow direction (from 20 W), faster with more power. Load = local PV − storage charging ∓ LVDC link. The LVDC link is an estimate (≈) from the voltage difference of the two storages. Grey = invalid or old data."
   },
   "mon.scheme.area_house": {
    "cz": "Dům",
@@ -442,8 +442,8 @@
    "en": "workshop to house"
   },
   "mon.storage.lvdcnote": {
-   "cz": "Proud kabelem se neměří. Odhad: proud baterie dílny − proud baterie Axpertu + příkon Victronu (AC / 0,9); světla a ohřev baterie v dílně zanedbány. Kladné = z domu do dílny.",
-   "en": "The cable current is not measured. Estimate: workshop pack current − Axpert battery current + Victron input (AC / 0.9); workshop lights and pack heater neglected. Positive = house to workshop."
+   "cz": "Proud kabelem se neměří. Odhad z rozdílu napětí úložišť dům − dílna na odporu kabelu 0,038 Ω (opraveno o úbytek na packech a posun mezi BMS); přesnost asi ±1 A. Kladné = z domu do dílny.",
+   "en": "The cable current is not measured. Estimate from the voltage difference house − workshop storage over the cable resistance 0.038 Ω (corrected for the drop at the packs and the offset between the BMS); about ±1 A. Positive = house to workshop."
   },
   "mon.packs.title": {
    "cz": "Akupacky",
