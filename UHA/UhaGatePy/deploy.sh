@@ -14,7 +14,7 @@ cd "$DIR"
 echo "== copy to $HOST:/home/pi/UhaGatePy"
 ssh "$HOST" "mkdir -p /home/pi/UhaGatePy"
 tar --exclude=__pycache__ --exclude=README.md --exclude=deploy.sh \
-    -cf - uhagatepy tests tools ./*.sh ./*.py ./*.service ./*.conf | ssh "$HOST" "tar -C /home/pi/UhaGatePy -xf - --no-same-owner"
+    -cf - uhagatepy tests tools ./*.sh ./*.py ./*.service ./*.conf loads.yaml | ssh "$HOST" "tar -C /home/pi/UhaGatePy -xf - --no-same-owner"
 cat "$YAML" | ssh "$HOST" "cat > /home/pi/UhaGatePy/uha_vars.yaml"
 
 echo "== test and install on $HOST"

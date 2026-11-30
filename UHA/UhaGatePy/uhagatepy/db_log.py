@@ -6,9 +6,15 @@ Which variables: those with `log_s` (10 or 60) in uha_vars.yaml. `agg` says how 
          consumption is SUM(value). A drop below half of the previous value is a reset (midnight, node restart):
          the increment is then the new value itself. The increment may be slightly negative (LEMON counters can
          drop a little) - it is kept, the sum stays right.
+         Virtual day counters of the loads model (daily_reset): the reset is the local midnight instead (the first
+         interval of a new local day, also the very first value: the increment is the value itself), so a day's
+         increments always add up to the day's last value.
   event  states (lights, relays, modes; YAML group States, no log_s): one row in `events` per change of the value
          or of valid (invalid -> NULL). Refresh frames with the same value are dropped. After a gateway start the
          first value of each event variable is stored, so the state is known again.
+
+Virtual variables (loads_model.py, ids >= 10000): the gateway hands them in with `extra` and feeds them through
+on_value every second like tunnel values; they are written into `vars` and logged like YAML variables.
 
 Two halves:
   DbLog    runs in the asyncio loop of the gateway. Gets every tunnel value (on_value) and the 1 s tick, collects
@@ -116,10 +122,11 @@ class Stats:
 class DbLog:
     """Loop side. Created by the Gateway; does nothing when log-db is not set."""
 
-    def __init__(self, cfg, defs: VarsFile) -> None:
+    def __init__(self, cfg, defs: VarsFile, extra=()) -> None:
         self.cfg = cfg
         self.enabled = bool(cfg.log_db)
-        self.logged = sorted((d for d in defs.by_id.values() if d.log_s), key=lambda d: d.id)
+        self.extra = list(extra)                          # virtual variables (loads model)
+        self.logged = sorted([d for d in defs.by_id.values() if d.log_s] + self.extra, key=lambda d: d.id)
         self.by_id = {d.id: d for d in self.logged}
         self.events = {d.id: d for d in defs.by_id.values() if d.agg == "event"}   # one row per change
         self.periods: Dict[int, list] = {}                # log_s -> its variables
@@ -306,7 +313,11 @@ class DbLog:
         new = _round7(new)
         previous = self._prev.get(d.id)
         self._prev[d.id] = (ts, new)
-        if previous is None:                        # very first value ever: only the baseline
+        if getattr(d, "daily_reset", False):        # loads model day counter: may go down (rest), resets at midnight
+            if previous is None or _local_day(previous[0]) != _local_day(ts):
+                return new                          # new local day (or first value): counted from 0
+            return _round7(new - previous[1])
+        if previous is None:                       # very first value ever: only the baseline
             self._check[d.id] = [new, 0.0]
             log.info("DB log: counter %s starts at %g", d.name, new)
             return None
@@ -450,7 +461,7 @@ class _Writer(threading.Thread):
             con.executemany("INSERT INTO vars (id, name, unit, log_s, agg) VALUES (?, ?, ?, ?, ?)",
                             [(d.id, d.name, d.unit, d.log_s or None,
                               d.agg if d.log_s or d.agg == "event" else None)
-                             for d in sorted(self.defs.by_id.values(), key=lambda d: d.id)])
+                             for d in sorted(list(self.defs.by_id.values()) + self.owner.extra, key=lambda d: d.id)])
             con.execute("COMMIT")
             self._agg_next = self._last_agg_end(con)
             auto_vacuum = con.execute("PRAGMA auto_vacuum").fetchone()[0]
@@ -640,6 +651,10 @@ class _Writer(threading.Thread):
             events_total, s.max_write_ms, delta["skipped_batches"], delta["dropped_batches"], delta["write_errors"],
             self.db_bytes / 1e6, wal / 1e6, self.free_bytes / 1e6)
         s.max_write_ms = 0.0
+
+
+def _local_day(unix: int) -> str:
+    return time.strftime("%Y-%m-%d", time.localtime(unix))
 
 
 def _local(unix: int) -> str:

@@ -400,5 +400,24 @@ changed within 1 s (`events`), no drops.
   `float` and other numbers -> number input (min / max / step, prefilled with the current state) + "Nastavit". The
   feedback expects the clamped value (a sent 30 °C with max 25 -> "hotovo" once the state shows 25 °C).
 
+### Loads model (0.6.0, 2026-11-30, `loads_model.py`, `loads.yaml`, tasks/loads_model.md)
+- One list of loads, computed once here, shown by the web (Loads page) and Grafana (Loads power, Loads per day,
+  Statistics). `loads.yaml` (deployed next to the code) is the only place for the list, the formulas and the constants
+  (DC/DC and inverter efficiency, IT 30 W, pack heater 15 W, inverter idle powers, RECU fan curve). Restart to reload.
+- Every second: power of each load from the newest values (formula: + - * / **, constants, YAML variable names,
+  `lights()`, `fan(p)`, `on(x)`); today's energy from the node day counters or integrated here (`integrate`, reset at
+  local midnight, saved every minute to `loads_state.json` and continued after a restart on the same day). The last
+  load `rest` = `LOAD_W` / `CONS_TODAY_WH` - all others, so the sum always equals the measured total. An invalid input
+  makes its load null (counted 0, rest absorbs it); no clamping.
+- `uha2.json` gets `"Loads": {"items": [{key, power_w, today_wh, valid, color}], "total": {...}, "day"}`. Missing or
+  broken `loads.yaml` (or `loads-yaml` empty): an error in the journal, no `Loads`, the gateway runs on.
+- DB: each load is two **virtual variables** in the existing tables, not a separate table, so Grafana's helpers use
+  them by name: `LOADS_<KEY>_W` (id from `loads.yaml`, `avg` every 10 s) and `LOADS_<KEY>_WH` (id + 1, `delta` every
+  60 s). The ids start at 10000 (the YAML ids are < 1000 and the VARS2 id is a u16 with far fewer used), checked at load
+  so they never collide; never reuse an id. The `_WH` ones are **day counters** (`daily_reset`): the increment restarts
+  at local midnight (not by the "drop below half" rule, the rest may go down legitimately), so a day's increments add
+  up to the day's last value. The breakdown in Grafana starts with this version; older days are not recomputed.
+- Config `loads-yaml`, `loads-state` (both empty = off by default; set in `uhagatepy.conf`).
+
 ### Still to do
 1. Watch the 10-minute summaries in the journal for `OFFSET` (a warning is logged) for a few days.

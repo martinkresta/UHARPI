@@ -1,0 +1,135 @@
+# Loads model (UhaGatePy loads_model.py, tasks/loads_model.md): ONE list of loads, the same on the web (Loads page,
+# uha2.json "Loads") and in Grafana (Loads power, Loads per day, Statistics). This file is the only place to change
+# a load, a formula or a constant. deploy.sh copies it to the Pi; restart uhagatepy to load a change.
+#
+# The sum of all loads always equals the measured total (`total`): the last load "rest" is total - all others.
+# Inverters are not loads: their AC power is in the loads behind them; only their losses are a load (invloss).
+#
+# Each load:
+#   key     text key mon.loads.<key> (WS/i18n texts), also the DB name LOADS_<KEY>_W / LOADS_<KEY>_WH
+#   id      DB id of the power; id + 1 = DB id of today's energy. >= 10000, so it never collides with uha_vars.yaml.
+#           Never change or reuse an id (the history in the DB is stored under it).
+#   color   chart / bar colour (Grafana and the web)
+#   power   formula in W (see below) or `rest`
+#   today   formula in Wh over node day counters (CONS_*_WH, reset at midnight), `integrate` (UhaGatePy integrates
+#           the power every second, reset at local midnight, kept across a restart) or `rest`
+#
+# Formulas: + - * / ** and brackets, numbers, the constants below, variable names from uha_vars.yaml (physical value;
+# bool = 0/1, enum = its number) and the functions
+#   lights()  sum of all lights with power_w > 0 in uha_vars.yaml: state % / 100 x power_w / dcdc_eff
+#   fan(p)    power of one RECU fan at PWM p %: fan_a + fan_b x (p / 100) ** fan_c, 0 when p <= 0
+#   on(x)     1 when the state x is not 0 (InverterState Off = 0, bool false = 0), else 0
+# A load whose formula uses an invalid (not fresh) variable is invalid: shown as "-", counted as 0, rest absorbs it.
+
+constants:
+  dcdc_eff: 0.90          # 12 V / 24 V DC/DC converters (lights)
+  inv_eff: 0.90           # efficiency of the 300 W / 3 kW / 5 kW / Victron inverters (losses = (1 / inv_eff - 1) x AC power)
+  it_w: 30                # IT (router, switch, Pi, ...), always on
+  pack_heater_w: 15       # akupack heater when ST_AKUPACK_HEATER is on
+  idle_ac300_w: 10        # inverter idle power when switched on (Martin's first estimates, to be measured)
+  idle_ac3kw_w: 50
+  idle_ac5kw_w: 70
+  idle_victron_w: 25
+  fan_a: 2.38             # RECU fan, fitted to Martin's measurement at 53.1 V (tasks/lights_consumption.md)
+  fan_b: 69.7
+  fan_c: 2.54
+
+total:
+  power: LOAD_W           # total load of the house + workshop (ELECON)
+  today: CONS_TODAY_WH
+
+loads:
+  - key: fridge
+    id: 10010
+    color: "#73bf69"
+    power: POW_FRIDGE_W
+    today: CONS_FRIDGE_WH
+
+  - key: techroom
+    id: 10020
+    color: "#b877d9"
+    power: POW_TECHM_W
+    today: CONS_TECHM_WH
+
+  - key: kitchen
+    id: 10030
+    color: "#ff9830"
+    power: POW_KITCHEN_W
+    today: CONS_KITCHEN_WH
+
+  - key: washer
+    id: 10040
+    color: "#5794f2"
+    power: POW_WASCHMACHINE_W
+    today: CONS_WASCHMACHINE_WH
+
+  - key: sockets          # the 5 kW + 3 kW inverter outputs without the metered kitchen and washing machine
+    id: 10050
+    color: "#8ab8ff"
+    power: POW_AC5KW_W + POW_AC3KW_W - POW_KITCHEN_W - POW_WASCHMACHINE_W
+    today: CONS_AC5KW_WH + CONS_AC3KW_WH - CONS_KITCHEN_WH - CONS_WASCHMACHINE_WH
+
+  - key: waterheater      # electric heater in the tank (TECHM), DC from the house battery
+    id: 10060
+    color: "#f2495c"
+    power: EL_HEATER_CURRENT_A * STRG1_VOLTAGE_V
+    today: EL_HEATER_CONS_WH
+
+  - key: lights
+    id: 10070
+    color: "#fade2a"
+    power: lights()
+    today: integrate
+
+  - key: recu
+    id: 10080
+    color: "#f48fb1"
+    power: fan(RECU_FAN_F) + fan(RECU_FAN_WASTE)
+    today: integrate
+
+  - key: it
+    id: 10090
+    color: "#6ed0e0"
+    power: it_w
+    today: integrate
+
+  - key: workshop         # whole Axpert AC output without the EV charger (ENERGY_TOPOLOGY.md)
+    id: 10100
+    color: "#c4a000"
+    power: POW_AXPERT_W - POW_EVSE_W
+    today: CONS_AXPERT_WH - CONS_EVSE_WH
+
+  - key: evse
+    id: 10110
+    color: "#1f60c4"
+    power: POW_EVSE_W
+    today: CONS_EVSE_WH
+
+  - key: aircon           # workshop air conditioner = the only load of the Victron (its meter)
+    id: 10120
+    color: "#37c2c2"
+    power: POW_WS_HEATING_W
+    today: CONS_WS_HEATING_WH
+
+  - key: packheater
+    id: 10130
+    color: "#ff7383"
+    power: pack_heater_w * on(ST_AKUPACK_HEATER)
+    today: integrate
+
+  - key: invloss          # Axpert: DC input - AC output (its own currents, no idle floor); the others: idle + (1/eff - 1) x AC
+    id: 10140
+    color: "#8f3bb8"
+    power: >-
+      AXPERT_LOAD_W - POW_AXPERT_W
+      + idle_ac300_w * on(ST_AC_300W) + (1 / inv_eff - 1) * POW_AC300_W
+      + idle_ac3kw_w * on(ST_AC_3KW) + (1 / inv_eff - 1) * POW_AC3KW_W
+      + idle_ac5kw_w * on(ST_AC_5KW) + (1 / inv_eff - 1) * POW_AC5KW_W
+      + idle_victron_w * on(ST_AC_VICTRON) + (1 / inv_eff - 1) * POW_WS_HEATING_W
+    today: integrate
+
+  - key: rest             # total - all loads above (DC loads not listed, kids room + office, errors); may be negative
+    id: 10150
+    color: "#9e9e9e"
+    power: rest
+    today: rest

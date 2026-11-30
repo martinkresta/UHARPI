@@ -31,12 +31,15 @@ import json
 import os
 import sys
 
+import yaml
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "UhaGatePy"))
 from uhagatepy import vars_def  # noqa: E402  (the gateway's YAML reader)
 
 YAML = os.environ.get("UHA_VARS_YAML", "C:/Martin/GIT/UHA_FW/UHA_COMMON/VarDefs/uha_vars.yaml")
 TEXTS = os.path.join(HERE, "..", "..", "WS", "i18n", "texts.json")
+LOADS_YAML = os.path.join(HERE, "..", "UhaGatePy", "loads.yaml")     # the loads model of UhaGatePy
 DS = {"type": "frser-sqlite-datasource", "uid": "uhalog"}
 RAW_MAX_S = 2 * 86400        # up to this range read raw (more rows would be slow on the Pi 3)
 DAILY_MIN_S = 60 * 86400     # above this range one value per local day
@@ -52,6 +55,11 @@ def en(name):
     """English short name from the dictionary (en_short, en, else the name)."""
     v = _TEXTS["vars"].get(name, {})
     return v.get("en_short") or v.get("en") or name
+
+
+def ui_en(key):
+    """English UI text (texts.json ui.<key>.en), else the key."""
+    return _TEXTS["ui"].get(key, {}).get("en") or key
 
 
 def enum_text(enum, value, fallback):
@@ -70,80 +78,28 @@ NOW = "CAST(strftime('%s', 'now') AS INTEGER)"
 
 DEFS = vars_def.load(YAML)
 
-# ---- Unmeasured loads: lights and recuperation fans (tasks/lights_consumption.md) ------------------------------
-# Lights: power at 100 % from the YAML `power_w` (measured at the DC/DC output); energy from the battery =
-# sum(on-time x state % / 100 x power_w) / DCDC_EFF. Lights with power_w 0 (exterior photocell lamps, the
-# disconnected stairs output) are left out. Same constants as WS/js/uha-common.js.
-DCDC_EFF = 0.90                       # 12 V and 24 V DC/DC converters
+# ---- Loads model (UhaGatePy loads_model.py, UhaGatePy/loads.yaml, tasks/loads_model.md) ---------------------
+# The gateway computes the loads once (power + today's energy, rest = total - all) and logs each load as two
+# virtual variables: LOADS_<KEY>_W (mean, 10 s) and LOADS_<KEY>_WH (day counter, increments in agg_15min). The panels
+# only sum them; the stack of all loads equals the total. The list, order and colours come from loads.yaml.
+with open(LOADS_YAML, encoding="utf-8") as f:
+    _LOADS = yaml.safe_load(f)
+LOADS = [(ui_en("mon.loads." + x["key"]), "LOADS_" + x["key"].upper(), x["color"]) for x in _LOADS["loads"]]
+LOAD_COLORS = {label: color for label, _, color in LOADS}
+LOADS_POWER = [(label, "{%s_W}" % name) for label, name, _ in LOADS]
+LOADS_ENERGY = [(label, "{%s_WH}" % name) for label, name, _ in LOADS]
+LOADS_TOTAL_WH = " + ".join(e for _, e in LOADS_ENERGY)           # = CONS_TODAY_WH of the day (rest closes it)
+LOADS_SINCE = "The breakdown starts with UhaGatePy 0.6.0 (deployed 2026-11-30); older days are not recomputed."
+
+# Light energy per light (States): power at 100 % from the YAML `power_w`, DC/DC efficiency from loads.yaml.
+DCDC_EFF = float(_LOADS["constants"]["dcdc_eff"])
 LIGHT_POWER = {d.name: d.power_w for d in sorted(DEFS.by_id.values(), key=lambda d: d.id) if d.power_w}
-# RECU fans (48 V BLDC on the house DC bus, no DC/DC): power of ONE fan at PWM p % fitted to Martin's measurement
-# (battery 53.1 V, both fans at the same PWM, total current 81 mA at 10 % .. 2300 mA at 95 %):
-# P_fan(p) = 2.38 + 69.7 x (p / 100)^2.54 W, 0 when stopped. RECU electronics not included.
-RECU_FAN = (2.38, 69.7, 2.54)
-
-
-def fan_w(x):
-    """SQL: power of one RECU fan (W) at the PWM % expression x."""
-    a, k, e = RECU_FAN
-    return f"(CASE WHEN {x} > 0 THEN {a} + {k} * pow({x} / 100.0, {e}) ELSE 0 END)"
 
 
 def light_w_sql():
     """SQL: battery power (W) of light v.name at state x.value %."""
     whens = " ".join(f"WHEN {q(n)} THEN {w}" for n, w in LIGHT_POWER.items())
     return f"x.value * (CASE v.name {whens} END) / 100.0 / {DCDC_EFF}"
-
-
-def light_iv_cte(cte, start, end):
-    """CTE `cte`(name, ts, te, w): intervals of the counted lights at a constant state, w = battery power (W),
-    clipped to [start, end) (SQL with q). Invalid (NULL) and off rows are dropped."""
-    return f"""{cte} AS (
-  SELECT name, MAX(ts, {start}) AS ts, MIN(COALESCE(te, {end}), {end}) AS te, w FROM (
-    SELECT v.name AS name, x.ts, {light_w_sql()} AS w, LEAD(x.ts) OVER (PARTITION BY x.var_id ORDER BY x.ts) AS te
-    FROM q, vars v CROSS JOIN events x ON x.var_id = v.id AND x.ts < {end}
-         AND x.ts >= COALESCE((SELECT MAX(e.ts) FROM events e WHERE e.var_id = v.id AND e.ts <= {start}), 0)
-    WHERE v.name IN ({names_sql(LIGHT_POWER)})
-  ), q WHERE w > 0 AND COALESCE(te, {end}) > {start}
-)"""
-
-
-# Virtual variables usable as {NAME} in the sums (sums_cte: Wh per UTC hour) and in calc_sql (W per bucket).
-# The light sums end at the last full 15 min, like the agg_15min rows of the measured loads (today stays consistent).
-SUM_END = f"MIN(q.t, {NOW} - {NOW} % 900)"
-
-
-def virtual_sums(name, start):
-    """(extra CTEs, SELECT of h rows (name, hr, s)) of a virtual energy variable, or None."""
-    if name == "LIGHTS_WH":
-        ctes = [light_iv_cte("lt_iv", start, SUM_END), """lt_h(hr, a, te, w) AS (
-  SELECT ts - ts % 3600, ts, te, w FROM lt_iv
-  UNION ALL
-  SELECT hr + 3600, hr + 3600, te, w FROM lt_h WHERE hr + 3600 < te
-)"""]
-        return ctes, "SELECT 'LIGHTS_WH', hr, SUM((MIN(te, hr + 3600) - a) * w) / 3600.0 FROM lt_h GROUP BY 2"
-    if name == "RECU_WH":     # P of the 15 min mean PWM per fan (not the mean of P: accepted) x 15 min
-        return [], f"""SELECT 'RECU_WH', x.ts - x.ts % 3600, SUM({fan_w("x.value")}) / 4.0
-  FROM q, vars v CROSS JOIN agg_15min x ON x.var_id = v.id AND x.ts >= {start} AND x.ts < q.t
-  WHERE v.name IN ('RECU_FAN_F', 'RECU_FAN_WASTE')
-  GROUP BY 2"""
-    return None
-
-
-def virtual_src(name):
-    """(extra CTEs, SELECT of src rows (name, ts, value, b)) of a virtual power variable, or None. The intervals are
-    cut at the bucket borders (as BUCKET: CET days for b >= 1 day); the rows of one bucket are SUMMED by calc_sql:
-    value = W x seconds in the bucket / bucket size = mean power in the bucket."""
-    if name != "LIGHTS_W":
-        return None
-    b = (f"CASE WHEN q.t - q.f > {DAILY_MIN_S} THEN 86400 WHEN q.t - q.f > {RAW_MAX_S} THEN max(q.i, 900) "
-         "ELSE max(q.i, 60) END")
-    nb = "a - (a + CASE WHEN b >= 86400 THEN 3600 ELSE 0 END) % b + b"      # next bucket border after a
-    ctes = [light_iv_cte("lw_iv", "q.f", f"MIN(q.t, {NOW})"), f"""lw_b(a, te, w, b) AS (
-  SELECT ts, te, w, {b} FROM lw_iv, q
-  UNION ALL
-  SELECT {nb}, te, w, b FROM lw_b WHERE {nb} < te
-)"""]
-    return ctes, f"SELECT 'LIGHTS_W', a, (MIN(te, {nb}) - a) * w / b, b FROM lw_b"
 
 
 def q(s):
@@ -215,17 +171,12 @@ def calc_sql(items):
     items = [(label, expr)], expr in SQL with {NAME} = mean of that variable in the bucket (NULL if it has no row
     there, so a computed value with a missing input is not drawn)."""
     names = sorted({n for _, e in items for n in expr_vars(e)})
-    virt = {n: virtual_src(n) for n in names if virtual_src(n)}
-    cols = ",\n    ".join(f"{'SUM' if n in virt else 'AVG'}(CASE WHEN name = {q(n)} THEN value END) AS \"{n}\""
-                          for n in names)
+    cols = ",\n    ".join(f"AVG(CASE WHEN name = {q(n)} THEN value END) AS \"{n}\"" for n in names)
     outs = ",\n       ".join(f"{sql_expr(e)} AS {q(label).replace(chr(39), chr(34))}" for label, e in items)
-    src = src_cte([n for n in names if n not in virt], "max(q.i, 60)")
-    for _, sel in virt.values():          # src_cte ends with "\n)": add the virtual rows before it
-        src = src[:-2] + f"\n  UNION ALL\n  {sel}\n)"
-    ctes = "".join(f"{c},\n" for extra, _ in virt.values() for c in extra)
+    src = src_cte(names, "max(q.i, 60)")
     return f"""-- computed from the bucket means (raw up to {RAW_MAX_S // 86400} days, agg_15min beyond)
 {RANGE_CTE},
-{ctes}{src},
+{src},
 p AS (
   SELECT {BUCKET} AS time,
     {cols}
@@ -258,20 +209,17 @@ def sums_cte(items, bucket, full_days):
     full_days: start at the first full local day of the range (rolling "last 30 days"), else at the range start."""
     names = sorted({n for _, e in items for n in expr_vars(e)})
     start = FULL_DAY_START if full_days else "q.f"
-    virt = {n: virtual_sums(n, start) for n in names if virtual_sums(n, start)}
-    extra = "".join(f"{c},\n" for ctes, _ in virt.values() for c in ctes)
-    extra_rows = "".join(f"\n  UNION ALL\n  {sel}" for _, sel in virt.values())
     cols = []
     for n in names:
         c = f"COALESCE(SUM(CASE WHEN name = {q(n)} THEN s END), 0)"
         cols.append(f"{c} / 4.0 AS \"{n}\"" if n.endswith("_W") else f"{c} AS \"{n}\"")
     cols = ",\n    ".join(cols)
     return f"""{RANGE_CTE},
-{extra}h AS (
+h AS (
   SELECT v.name AS name, x.ts - x.ts % 3600 AS hr, SUM(x.value) AS s
   FROM q, vars v CROSS JOIN agg_15min x ON x.var_id = v.id AND x.ts >= {start} AND x.ts < q.t
-  WHERE v.name IN ({names_sql([n for n in names if n not in virt])})
-  GROUP BY 1, 2{extra_rows}
+  WHERE v.name IN ({names_sql(names)})
+  GROUP BY 1, 2
 ),
 p AS (
   SELECT {BUCKETS[bucket][0]} AS k,
@@ -439,37 +387,6 @@ def dashboard(uid, title, panels, time_from="now-24h", time_to="now", refresh="1
 
 CONSUMPTION_WH = "{LLOAD1_CONS_WH} + {LLOAD2_CONS_WH}"        # DC-side daily consumption, house + workshop
 PRODUCTION_WH = "{LPV1_PROD_WH} + {LPV2_PROD_WH}"
-CONSUMPTION_W = "{LOAD_W}"
-
-# The consumption breakdown, in one place: (label, energy per day in Wh, power in W, colour).
-# "Other" (the rest: DC loads, inverter losses, kids room + office, errors) is added by the panels.
-# Axpert losses: the Axpert DC input is integrated from AXPERT_LOAD_W (logged mean), not AXPERT_ENERGY_TODAY_WH
-# (not monotonic, mangled by the logger's delta reset rule).
-LOAD_CATEGORIES = [
-    ("Fridge", "{CONS_FRIDGE_WH}", "{POW_FRIDGE_W}", "#73bf69"),
-    ("Kitchen", "{CONS_KITCHEN_WH}", "{POW_KITCHEN_W}", "#ff9830"),
-    ("Washing machine", "{CONS_WASCHMACHINE_WH}", "{POW_WASCHMACHINE_W}", "#5794f2"),
-    ("Technical room", "{CONS_TECHM_WH}", "{POW_TECHM_W}", "#b877d9"),
-    ("Other circuits", "{CONS_OTHER_WH}", "{POW_OTHER_W}", "#8ab8ff"),
-    ("Workshop", "{CONS_AXPERT_WH} - {CONS_EVSE_WH}", "{POW_AXPERT_W} - {POW_EVSE_W}", "#c4a000"),
-    ("EV charger", "{CONS_EVSE_WH}", "{POW_EVSE_W}", "#1f60c4"),
-    ("Workshop air conditioner", "{CONS_WS_HEATING_WH}", "{POW_WS_HEATING_W}", "#37c2c2"),
-    ("Water heater", "{EL_HEATER_CONS_WH}", "{EL_HEATER_CURRENT_A} * {STRG1_VOLTAGE_V}", "#f2495c"),
-    ("Axpert losses", "{AXPERT_LOAD_W} - {CONS_AXPERT_WH}", "{AXPERT_LOAD_W} - {POW_AXPERT_W}", "#8f3bb8"),
-    # not measured, computed (see LIGHT_POWER / RECU_FAN above): from the light states, from the fan PWM
-    ("Lights", "{LIGHTS_WH}", "COALESCE({LIGHTS_W}, 0)", "#fade2a"),
-    ("Recuperation", "{RECU_WH}", f"{fan_w('{RECU_FAN_F}')} + {fan_w('{RECU_FAN_WASTE}')}", "#f48fb1"),
-]
-OTHER_COLOR = "#9e9e9e"
-
-
-def with_other(total, col):
-    """The categories (column col: 1 = energy, 2 = power) + "Other" = total - all of them (not clamped)."""
-    rest = " - ".join(f"({c[col]})" for c in LOAD_CATEGORIES)
-    items = [(c[0], c[col]) for c in LOAD_CATEGORIES] + [("Other", f"({total}) - {rest}")]
-    colors = dict({c[0]: c[3] for c in LOAD_CATEGORIES}, Other=OTHER_COLOR)
-    return items, colors
-
 
 INVERTERS = [("Inverter 300 W", "POW_AC300_W"), ("Inverter 3 kW", "POW_AC3KW_W"), ("Inverter 5 kW", "POW_AC5KW_W"),
              ("Axpert 8 kW", "POW_AXPERT_W"), ("Victron 2 kW", "POW_WS_HEATING_W")]
@@ -486,8 +403,6 @@ LVDC_W = f"({LVDC_A}) * {{STRG2_VOLTAGE_V}}"
 
 
 def energy_dashboard():
-    day_loads, load_colors = with_other(CONSUMPTION_WH, 1)
-    pow_loads, _ = with_other(CONSUMPTION_W, 2)
     storages = [("House storage", "{STRG1_POWER_W}"), ("Workshop storage", "{STRG2_POWER_W}"),
                 ("House PV", "{LPV1_POWER_W}"), ("Workshop PV", "{LPV2_POWER_W}"),
                 ("House load", "{LLOAD1_POWER_W}"), ("Workshop load", "{LLOAD2_POWER_W}"),
@@ -496,11 +411,12 @@ def energy_dashboard():
                                             ("BMS2 220 Ah", "BMS2_SOC"), ("BMS3 80 Ah", "BMS3_SOC")]),
                 "percent", 0, 9, 24, 8)
     soc["fieldConfig"]["overrides"].append(by_name("Total", fixed(BATTERY), {"id": "custom.lineWidth", "value": 3}))
-    loads_power = panel("Loads power", calc_sql(pow_loads), "watt", 0, 44, 24, 10, stack=True, wide=True, fill=60,
-                        colors=load_colors,
-                        desc="Stacked: the top is the total load (LOAD_W). Same categories as Loads per day. "
-                             "Lights and Recuperation are computed (light states x measured power / 0.9 DC/DC; fan PWM formula), "
-                             "not measured. Other = load - all categories; noisy, the sources refresh at different rates.")
+    loads_power = panel("Loads power", calc_sql(LOADS_POWER), "watt", 0, 44, 24, 10, stack=True, wide=True, fill=60,
+                        colors=LOAD_COLORS,
+                        desc="Stacked: the top is the total load (LOAD_W). The loads model of UhaGatePy (loads.yaml), "
+                             "same loads and colours as Loads per day and the web Loads page. Lights, Recuperation, IT, "
+                             "Pack heater and Inverter losses are computed, not measured. Rest = total - all loads "
+                             "(can be negative for a moment while the meters lag). " + LOADS_SINCE)
     return dashboard("uha-energy", "UHA Energy", [
         panel("Power", avg_sql([("Solar", "SOLAR_POWER_W"), ("Battery", "BAT_POWER_W"), ("Load", "LOAD_W")]),
               "watt", 0, 0, 24, 9, colors={"Solar": SOLAR, "Battery": BATTERY, "Load": LOAD},
@@ -512,13 +428,10 @@ def energy_dashboard():
                  colors={"Production": SOLAR, "Consumption": LOAD, "Balance": BATTERY}, hidden=["Balance"],
                  desc="Production = PV house + workshop, consumption = load house + workshop (DC side). "
                       "Balance (click it in the legend) = production - consumption. Today is incomplete."),
-        barchart("Loads per day (last 30 days)", day_sql(day_loads), 0, 26, 24, 10, stack=True, colors=load_colors,
-                 desc="Consumption split into loads; the stack adds up to the Consumption bar of Energy per day. "
-                      "Workshop = Axpert output - EV charger. Axpert losses = Axpert DC input - AC output (rough). "
-                      "Lights = light states x measured power / 0.9 (DC/DC), Recuperation = fan power from the PWM (formula), "
-                      "both computed, not measured. "
-                      "Other = consumption - all of the above (DC loads, inverter losses, kids room + "
-                      "office, measurement errors; can be negative)."),
+        barchart("Loads per day (last 30 days)", day_sql(LOADS_ENERGY), 0, 26, 24, 10, stack=True, colors=LOAD_COLORS,
+                 desc="Today's energy of each load from the loads model of UhaGatePy (loads.yaml): node day counters "
+                      "where a meter exists, else integrated from the computed power. The stack = the total consumption "
+                      "of the day (CONS_TODAY_WH, ELECON); Rest = total - all loads. " + LOADS_SINCE),
         panel("Inverters power", avg_sql(INVERTERS), "watt", 0, 36, 24, 8,
               desc="AC output of each inverter (overload view; not a consumption breakdown). Victron 2 kW = its "
                    "only load, the workshop air conditioner."),
@@ -832,7 +745,7 @@ def states_dashboard(defs):
             panels.append(panel("Light energy per day (kWh)", on_time_sql(counted, energy=True), "kwatth", 12, y,
                                 12, 9, bars=True, stack=True, decimals=2, time_from="30d",
                                 desc=f"From the battery: on-time x brightness % x measured power (YAML power_w) / "
-                                     f"{DCDC_EFF} (DC/DC). The sum is the Lights category of UHA Energy."))
+                                     f"{DCDC_EFF} (DC/DC, loads.yaml). The loads model (Lights in UHA Energy) integrates the same every second."))
             y += 9
     return dashboard("uha-states", "UHA States", panels)
 
@@ -841,7 +754,6 @@ def states_dashboard(defs):
 # Period panels follow the time picker (default this month); monthly / yearly panels have a fixed relative range.
 
 def statistics_dashboard():
-    day_loads, load_colors = with_other(CONSUMPTION_WH, 1)
     energy_items = [("Production", PRODUCTION_WH), ("Consumption", CONSUMPTION_WH)]
     energy_colors = {"Production": SOLAR, "Consumption": LOAD, "Balance": BATTERY}
     balance = ("Balance", f"({PRODUCTION_WH}) - ({CONSUMPTION_WH})")
@@ -863,9 +775,9 @@ def statistics_dashboard():
          stat("Heat", total_sql([("Boiler", "{BOILER_HEAT}"), ("Electric heater", "{EL_HEATER_CONS_WH}")]),
               18, 1, 6, 5, colors={"Boiler": "#ff9830", "Electric heater": LOAD},
               desc="Boiler heat (counter) and the electric heater's consumption in the tank"),
-         share_table("Consumption breakdown", total_sql(day_loads, share_of=CONSUMPTION_WH), 0, 6, 12, 11,
-                     desc="Same categories as Loads per day (UHA Energy); Other = consumption - all categories. "
-                          "Share of the consumption total."),
+         share_table("Consumption breakdown", total_sql(LOADS_ENERGY, share_of=LOADS_TOTAL_WH), 0, 6, 12, 11,
+                     desc="Same loads as Loads per day (UHA Energy, loads model); share of their sum = the total "
+                          "consumption (CONS_TODAY_WH). " + LOADS_SINCE),
          share_table("Inverters - AC output (not part of the breakdown)",
                      total_sql(inverters, share_of=" + ".join(e for _, e in inverters), name_col="Inverter"),
                      12, 6, 12, 8, name_col="Inverter",
@@ -882,9 +794,9 @@ def statistics_dashboard():
          barchart("Water per month", period_sql(WATER, "month", False, scale=1000.0, xcol="month"), 12, 28, 12, 9,
                   colors=WATER_COLORS, time_from="2y", unit="m3", decimals=1, xfield="month",
                   desc="Total = all water, hot = part of it"),
-         barchart("Loads per month", period_sql(day_loads, "month", False, xcol="month"), 0, 37, 24, 10, stack=True,
-                  colors=load_colors, time_from="2y", decimals=0, xfield="month",
-                  desc="Same categories as Loads per day; the stack = consumption of the month"),
+         barchart("Loads per month", period_sql(LOADS_ENERGY, "month", False, xcol="month"), 0, 37, 24, 10, stack=True,
+                  colors=LOAD_COLORS, time_from="2y", decimals=0, xfield="month",
+                  desc="Same loads as Loads per day; the stack = consumption of the month. " + LOADS_SINCE),
          row("Yearly (last 10 years)", 47),
          barchart("Energy per year", period_sql(energy_items, "year", False, xcol="year"), 0, 48, 12, 9,
                   colors=energy_colors, time_from="10y", decimals=0, xfield="year"),

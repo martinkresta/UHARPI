@@ -345,7 +345,7 @@
     {
       "type": "barchart",
       "title": "Loads per day (last 30 days)",
-      "description": "Consumption split into loads; the stack adds up to the Consumption bar of Energy per day. Workshop = Axpert output - EV charger. Axpert losses = Axpert DC input - AC output (rough). Lights = light states x measured power / 0.9 (DC/DC), Recuperation = fan power from the PWM (formula), both computed, not measured. Other = consumption - all of the above (DC loads, inverter losses, kids room + office, measurement errors; can be negative).",
+      "description": "Today's energy of each load from the loads model of UhaGatePy (loads.yaml): node day counters where a meter exists, else integrated from the computed power. The stack = the total consumption of the day (CONS_TODAY_WH, ELECON); Rest = total - all loads. The breakdown starts with UhaGatePy 0.6.0 (deployed 2026-11-30); older days are not recomputed.",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "uhalog"
@@ -390,6 +390,21 @@
           {
             "matcher": {
               "id": "byName",
+              "options": "Technical room"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#b877d9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
               "options": "Kitchen"
             },
             "properties": [
@@ -420,22 +435,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Technical room"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#b877d9"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Other circuits"
+              "options": "Sockets"
             },
             "properties": [
               {
@@ -443,6 +443,66 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "#8ab8ff"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Water heater"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#f2495c"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Lights"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#fade2a"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Recuperation"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#f48fb1"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "IT"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#6ed0e0"
                 }
               }
             ]
@@ -495,14 +555,14 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Water heater"
+              "options": "Pack heater"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#f2495c"
+                  "fixedColor": "#ff7383"
                 }
               }
             ]
@@ -510,7 +570,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Axpert losses"
+              "options": "Inverter losses"
             },
             "properties": [
               {
@@ -525,37 +585,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Lights"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#fade2a"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Recuperation"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#f48fb1"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Other"
+              "options": "Rest"
             },
             "properties": [
               {
@@ -598,8 +628,8 @@
             "uid": "uhalog"
           },
           "queryType": "table",
-          "rawQueryText": "-- sums per local day: counters = SUM of the 15 min increments, powers (_W) = SUM of the 15 min means / 4\nWITH q AS (SELECT $__from / 1000 AS f, $__to / 1000 AS t, $__interval_ms / 1000 AS i),\nlt_iv AS (\n  SELECT name, MAX(ts, CAST(strftime('%s', date(q.f, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER)) AS ts, MIN(COALESCE(te, MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', 'now') AS INTEGER) % 900)), MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', 'now') AS INTEGER) % 900)) AS te, w FROM (\n    SELECT v.name AS name, x.ts, x.value * (CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 22.2 WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 17.6 WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 18.3 WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 7.6 WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 8.9 WHEN 'ST_LIGHT_BATHROOM' THEN 17.1 WHEN 'ST_LIGHT_STAIR_STEPS' THEN 25.6 WHEN 'ST_LIGHT_HALLWAY' THEN 20.3 WHEN 'ST_LIGHT_LIVING_ROOM' THEN 8.5 WHEN 'ST_LIGHT_DINING_ROOM' THEN 7.2 WHEN 'ST_LIGHT_KITCHEN' THEN 10.2 WHEN 'ST_LIGHT_WASHBASIN' THEN 8.0 WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 30.5 WHEN 'ST_LIGHT_KOLARNA' THEN 24.0 WHEN 'ST_LIGHT_SKLEP' THEN 24.0 END) / 100.0 / 0.9 AS w, LEAD(x.ts) OVER (PARTITION BY x.var_id ORDER BY x.ts) AS te\n    FROM q, vars v CROSS JOIN events x ON x.var_id = v.id AND x.ts < MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', 'now') AS INTEGER) % 900)\n         AND x.ts >= COALESCE((SELECT MAX(e.ts) FROM events e WHERE e.var_id = v.id AND e.ts <= CAST(strftime('%s', date(q.f, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER)), 0)\n    WHERE v.name IN ('ST_LIGHT_LOFT_WEST', 'ST_LIGHT_LOFT_EAST_1', 'ST_LIGHT_LOFT_EAST_2', 'ST_LIGHT_BEDROOM_SOUTH', 'ST_LIGHT_BEDROOM_NORTH', 'ST_LIGHT_BATHROOM', 'ST_LIGHT_STAIR_STEPS', 'ST_LIGHT_HALLWAY', 'ST_LIGHT_LIVING_ROOM', 'ST_LIGHT_DINING_ROOM', 'ST_LIGHT_KITCHEN', 'ST_LIGHT_WASHBASIN', 'ST_LIGHT_KITCHEN_COUNTER', 'ST_LIGHT_KOLARNA', 'ST_LIGHT_SKLEP')\n  ), q WHERE w > 0 AND COALESCE(te, MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', 'now') AS INTEGER) % 900)) > CAST(strftime('%s', date(q.f, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER)\n),\nlt_h(hr, a, te, w) AS (\n  SELECT ts - ts % 3600, ts, te, w FROM lt_iv\n  UNION ALL\n  SELECT hr + 3600, hr + 3600, te, w FROM lt_h WHERE hr + 3600 < te\n),\nh AS (\n  SELECT v.name AS name, x.ts - x.ts % 3600 AS hr, SUM(x.value) AS s\n  FROM q, vars v CROSS JOIN agg_15min x ON x.var_id = v.id AND x.ts >= CAST(strftime('%s', date(q.f, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER) AND x.ts < q.t\n  WHERE v.name IN ('AXPERT_LOAD_W', 'CONS_AXPERT_WH', 'CONS_EVSE_WH', 'CONS_FRIDGE_WH', 'CONS_KITCHEN_WH', 'CONS_OTHER_WH', 'CONS_TECHM_WH', 'CONS_WASCHMACHINE_WH', 'CONS_WS_HEATING_WH', 'EL_HEATER_CONS_WH', 'LLOAD1_CONS_WH', 'LLOAD2_CONS_WH')\n  GROUP BY 1, 2\n  UNION ALL\n  SELECT 'LIGHTS_WH', hr, SUM((MIN(te, hr + 3600) - a) * w) / 3600.0 FROM lt_h GROUP BY 2\n  UNION ALL\n  SELECT 'RECU_WH', x.ts - x.ts % 3600, SUM((CASE WHEN x.value > 0 THEN 2.38 + 69.7 * pow(x.value / 100.0, 2.54) ELSE 0 END)) / 4.0\n  FROM q, vars v CROSS JOIN agg_15min x ON x.var_id = v.id AND x.ts >= CAST(strftime('%s', date(q.f, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER) AND x.ts < q.t\n  WHERE v.name IN ('RECU_FAN_F', 'RECU_FAN_WASTE')\n  GROUP BY 2\n),\np AS (\n  SELECT CAST(strftime('%s', date(hr, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS k,\n    COALESCE(SUM(CASE WHEN name = 'AXPERT_LOAD_W' THEN s END), 0) / 4.0 AS \"AXPERT_LOAD_W\",\n    COALESCE(SUM(CASE WHEN name = 'CONS_AXPERT_WH' THEN s END), 0) AS \"CONS_AXPERT_WH\",\n    COALESCE(SUM(CASE WHEN name = 'CONS_EVSE_WH' THEN s END), 0) AS \"CONS_EVSE_WH\",\n    COALESCE(SUM(CASE WHEN name = 'CONS_FRIDGE_WH' THEN s END), 0) AS \"CONS_FRIDGE_WH\",\n    COALESCE(SUM(CASE WHEN name = 'CONS_KITCHEN_WH' THEN s END), 0) AS \"CONS_KITCHEN_WH\",\n    COALESCE(SUM(CASE WHEN name = 'CONS_OTHER_WH' THEN s END), 0) AS \"CONS_OTHER_WH\",\n    COALESCE(SUM(CASE WHEN name = 'CONS_TECHM_WH' THEN s END), 0) AS \"CONS_TECHM_WH\",\n    COALESCE(SUM(CASE WHEN name = 'CONS_WASCHMACHINE_WH' THEN s END), 0) AS \"CONS_WASCHMACHINE_WH\",\n    COALESCE(SUM(CASE WHEN name = 'CONS_WS_HEATING_WH' THEN s END), 0) AS \"CONS_WS_HEATING_WH\",\n    COALESCE(SUM(CASE WHEN name = 'EL_HEATER_CONS_WH' THEN s END), 0) AS \"EL_HEATER_CONS_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LIGHTS_WH' THEN s END), 0) AS \"LIGHTS_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LLOAD1_CONS_WH' THEN s END), 0) AS \"LLOAD1_CONS_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LLOAD2_CONS_WH' THEN s END), 0) AS \"LLOAD2_CONS_WH\",\n    COALESCE(SUM(CASE WHEN name = 'RECU_WH' THEN s END), 0) AS \"RECU_WH\"\n  FROM h\n  GROUP BY 1\n)\nSELECT substr('JanFebMarAprMayJunJulAugSepOctNovDec', CAST(strftime('%m', k, 'unixepoch', 'localtime') AS INTEGER) * 3 - 2, 3) || ' ' || CAST(strftime('%d', k, 'unixepoch', 'localtime') AS INTEGER) AS day,\n       (\"CONS_FRIDGE_WH\") / 1000.0 AS \"Fridge\",\n       (\"CONS_KITCHEN_WH\") / 1000.0 AS \"Kitchen\",\n       (\"CONS_WASCHMACHINE_WH\") / 1000.0 AS \"Washing machine\",\n       (\"CONS_TECHM_WH\") / 1000.0 AS \"Technical room\",\n       (\"CONS_OTHER_WH\") / 1000.0 AS \"Other circuits\",\n       (\"CONS_AXPERT_WH\" - \"CONS_EVSE_WH\") / 1000.0 AS \"Workshop\",\n       (\"CONS_EVSE_WH\") / 1000.0 AS \"EV charger\",\n       (\"CONS_WS_HEATING_WH\") / 1000.0 AS \"Workshop air conditioner\",\n       (\"EL_HEATER_CONS_WH\") / 1000.0 AS \"Water heater\",\n       (\"AXPERT_LOAD_W\" - \"CONS_AXPERT_WH\") / 1000.0 AS \"Axpert losses\",\n       (\"LIGHTS_WH\") / 1000.0 AS \"Lights\",\n       (\"RECU_WH\") / 1000.0 AS \"Recuperation\",\n       ((\"LLOAD1_CONS_WH\" + \"LLOAD2_CONS_WH\") - (\"CONS_FRIDGE_WH\") - (\"CONS_KITCHEN_WH\") - (\"CONS_WASCHMACHINE_WH\") - (\"CONS_TECHM_WH\") - (\"CONS_OTHER_WH\") - (\"CONS_AXPERT_WH\" - \"CONS_EVSE_WH\") - (\"CONS_EVSE_WH\") - (\"CONS_WS_HEATING_WH\") - (\"EL_HEATER_CONS_WH\") - (\"AXPERT_LOAD_W\" - \"CONS_AXPERT_WH\") - (\"LIGHTS_WH\") - (\"RECU_WH\")) / 1000.0 AS \"Other\"\nFROM p\nORDER BY k",
-          "queryText": "-- sums per local day: counters = SUM of the 15 min increments, powers (_W) = SUM of the 15 min means / 4\nWITH q AS (SELECT $__from / 1000 AS f, $__to / 1000 AS t, $__interval_ms / 1000 AS i),\nlt_iv AS (\n  SELECT name, MAX(ts, CAST(strftime('%s', date(q.f, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER)) AS ts, MIN(COALESCE(te, MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', 'now') AS INTEGER) % 900)), MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', 'now') AS INTEGER) % 900)) AS te, w FROM (\n    SELECT v.name AS name, x.ts, x.value * (CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 22.2 WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 17.6 WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 18.3 WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 7.6 WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 8.9 WHEN 'ST_LIGHT_BATHROOM' THEN 17.1 WHEN 'ST_LIGHT_STAIR_STEPS' THEN 25.6 WHEN 'ST_LIGHT_HALLWAY' THEN 20.3 WHEN 'ST_LIGHT_LIVING_ROOM' THEN 8.5 WHEN 'ST_LIGHT_DINING_ROOM' THEN 7.2 WHEN 'ST_LIGHT_KITCHEN' THEN 10.2 WHEN 'ST_LIGHT_WASHBASIN' THEN 8.0 WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 30.5 WHEN 'ST_LIGHT_KOLARNA' THEN 24.0 WHEN 'ST_LIGHT_SKLEP' THEN 24.0 END) / 100.0 / 0.9 AS w, LEAD(x.ts) OVER (PARTITION BY x.var_id ORDER BY x.ts) AS te\n    FROM q, vars v CROSS JOIN events x ON x.var_id = v.id AND x.ts < MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', 'now') AS INTEGER) % 900)\n         AND x.ts >= COALESCE((SELECT MAX(e.ts) FROM events e WHERE e.var_id = v.id AND e.ts <= CAST(strftime('%s', date(q.f, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER)), 0)\n    WHERE v.name IN ('ST_LIGHT_LOFT_WEST', 'ST_LIGHT_LOFT_EAST_1', 'ST_LIGHT_LOFT_EAST_2', 'ST_LIGHT_BEDROOM_SOUTH', 'ST_LIGHT_BEDROOM_NORTH', 'ST_LIGHT_BATHROOM', 'ST_LIGHT_STAIR_STEPS', 'ST_LIGHT_HALLWAY', 'ST_LIGHT_LIVING_ROOM', 'ST_LIGHT_DINING_ROOM', 'ST_LIGHT_KITCHEN', 'ST_LIGHT_WASHBASIN', 'ST_LIGHT_KITCHEN_COUNTER', 'ST_LIGHT_KOLARNA', 'ST_LIGHT_SKLEP')\n  ), q WHERE w > 0 AND COALESCE(te, MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', 'now') AS INTEGER) % 900)) > CAST(strftime('%s', date(q.f, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER)\n),\nlt_h(hr, a, te, w) AS (\n  SELECT ts - ts % 3600, ts, te, w FROM lt_iv\n  UNION ALL\n  SELECT hr + 3600, hr + 3600, te, w FROM lt_h WHERE hr + 3600 < te\n),\nh AS (\n  SELECT v.name AS name, x.ts - x.ts % 3600 AS hr, SUM(x.value) AS s\n  FROM q, vars v CROSS JOIN agg_15min x ON x.var_id = v.id AND x.ts >= CAST(strftime('%s', date(q.f, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER) AND x.ts < q.t\n  WHERE v.name IN ('AXPERT_LOAD_W', 'CONS_AXPERT_WH', 'CONS_EVSE_WH', 'CONS_FRIDGE_WH', 'CONS_KITCHEN_WH', 'CONS_OTHER_WH', 'CONS_TECHM_WH', 'CONS_WASCHMACHINE_WH', 'CONS_WS_HEATING_WH', 'EL_HEATER_CONS_WH', 'LLOAD1_CONS_WH', 'LLOAD2_CONS_WH')\n  GROUP BY 1, 2\n  UNION ALL\n  SELECT 'LIGHTS_WH', hr, SUM((MIN(te, hr + 3600) - a) * w) / 3600.0 FROM lt_h GROUP BY 2\n  UNION ALL\n  SELECT 'RECU_WH', x.ts - x.ts % 3600, SUM((CASE WHEN x.value > 0 THEN 2.38 + 69.7 * pow(x.value / 100.0, 2.54) ELSE 0 END)) / 4.0\n  FROM q, vars v CROSS JOIN agg_15min x ON x.var_id = v.id AND x.ts >= CAST(strftime('%s', date(q.f, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER) AND x.ts < q.t\n  WHERE v.name IN ('RECU_FAN_F', 'RECU_FAN_WASTE')\n  GROUP BY 2\n),\np AS (\n  SELECT CAST(strftime('%s', date(hr, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS k,\n    COALESCE(SUM(CASE WHEN name = 'AXPERT_LOAD_W' THEN s END), 0) / 4.0 AS \"AXPERT_LOAD_W\",\n    COALESCE(SUM(CASE WHEN name = 'CONS_AXPERT_WH' THEN s END), 0) AS \"CONS_AXPERT_WH\",\n    COALESCE(SUM(CASE WHEN name = 'CONS_EVSE_WH' THEN s END), 0) AS \"CONS_EVSE_WH\",\n    COALESCE(SUM(CASE WHEN name = 'CONS_FRIDGE_WH' THEN s END), 0) AS \"CONS_FRIDGE_WH\",\n    COALESCE(SUM(CASE WHEN name = 'CONS_KITCHEN_WH' THEN s END), 0) AS \"CONS_KITCHEN_WH\",\n    COALESCE(SUM(CASE WHEN name = 'CONS_OTHER_WH' THEN s END), 0) AS \"CONS_OTHER_WH\",\n    COALESCE(SUM(CASE WHEN name = 'CONS_TECHM_WH' THEN s END), 0) AS \"CONS_TECHM_WH\",\n    COALESCE(SUM(CASE WHEN name = 'CONS_WASCHMACHINE_WH' THEN s END), 0) AS \"CONS_WASCHMACHINE_WH\",\n    COALESCE(SUM(CASE WHEN name = 'CONS_WS_HEATING_WH' THEN s END), 0) AS \"CONS_WS_HEATING_WH\",\n    COALESCE(SUM(CASE WHEN name = 'EL_HEATER_CONS_WH' THEN s END), 0) AS \"EL_HEATER_CONS_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LIGHTS_WH' THEN s END), 0) AS \"LIGHTS_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LLOAD1_CONS_WH' THEN s END), 0) AS \"LLOAD1_CONS_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LLOAD2_CONS_WH' THEN s END), 0) AS \"LLOAD2_CONS_WH\",\n    COALESCE(SUM(CASE WHEN name = 'RECU_WH' THEN s END), 0) AS \"RECU_WH\"\n  FROM h\n  GROUP BY 1\n)\nSELECT substr('JanFebMarAprMayJunJulAugSepOctNovDec', CAST(strftime('%m', k, 'unixepoch', 'localtime') AS INTEGER) * 3 - 2, 3) || ' ' || CAST(strftime('%d', k, 'unixepoch', 'localtime') AS INTEGER) AS day,\n       (\"CONS_FRIDGE_WH\") / 1000.0 AS \"Fridge\",\n       (\"CONS_KITCHEN_WH\") / 1000.0 AS \"Kitchen\",\n       (\"CONS_WASCHMACHINE_WH\") / 1000.0 AS \"Washing machine\",\n       (\"CONS_TECHM_WH\") / 1000.0 AS \"Technical room\",\n       (\"CONS_OTHER_WH\") / 1000.0 AS \"Other circuits\",\n       (\"CONS_AXPERT_WH\" - \"CONS_EVSE_WH\") / 1000.0 AS \"Workshop\",\n       (\"CONS_EVSE_WH\") / 1000.0 AS \"EV charger\",\n       (\"CONS_WS_HEATING_WH\") / 1000.0 AS \"Workshop air conditioner\",\n       (\"EL_HEATER_CONS_WH\") / 1000.0 AS \"Water heater\",\n       (\"AXPERT_LOAD_W\" - \"CONS_AXPERT_WH\") / 1000.0 AS \"Axpert losses\",\n       (\"LIGHTS_WH\") / 1000.0 AS \"Lights\",\n       (\"RECU_WH\") / 1000.0 AS \"Recuperation\",\n       ((\"LLOAD1_CONS_WH\" + \"LLOAD2_CONS_WH\") - (\"CONS_FRIDGE_WH\") - (\"CONS_KITCHEN_WH\") - (\"CONS_WASCHMACHINE_WH\") - (\"CONS_TECHM_WH\") - (\"CONS_OTHER_WH\") - (\"CONS_AXPERT_WH\" - \"CONS_EVSE_WH\") - (\"CONS_EVSE_WH\") - (\"CONS_WS_HEATING_WH\") - (\"EL_HEATER_CONS_WH\") - (\"AXPERT_LOAD_W\" - \"CONS_AXPERT_WH\") - (\"LIGHTS_WH\") - (\"RECU_WH\")) / 1000.0 AS \"Other\"\nFROM p\nORDER BY k",
+          "rawQueryText": "-- sums per local day: counters = SUM of the 15 min increments, powers (_W) = SUM of the 15 min means / 4\nWITH q AS (SELECT $__from / 1000 AS f, $__to / 1000 AS t, $__interval_ms / 1000 AS i),\nh AS (\n  SELECT v.name AS name, x.ts - x.ts % 3600 AS hr, SUM(x.value) AS s\n  FROM q, vars v CROSS JOIN agg_15min x ON x.var_id = v.id AND x.ts >= CAST(strftime('%s', date(q.f, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER) AND x.ts < q.t\n  WHERE v.name IN ('LOADS_AIRCON_WH', 'LOADS_EVSE_WH', 'LOADS_FRIDGE_WH', 'LOADS_INVLOSS_WH', 'LOADS_IT_WH', 'LOADS_KITCHEN_WH', 'LOADS_LIGHTS_WH', 'LOADS_PACKHEATER_WH', 'LOADS_RECU_WH', 'LOADS_REST_WH', 'LOADS_SOCKETS_WH', 'LOADS_TECHROOM_WH', 'LOADS_WASHER_WH', 'LOADS_WATERHEATER_WH', 'LOADS_WORKSHOP_WH')\n  GROUP BY 1, 2\n),\np AS (\n  SELECT CAST(strftime('%s', date(hr, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS k,\n    COALESCE(SUM(CASE WHEN name = 'LOADS_AIRCON_WH' THEN s END), 0) AS \"LOADS_AIRCON_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_EVSE_WH' THEN s END), 0) AS \"LOADS_EVSE_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_FRIDGE_WH' THEN s END), 0) AS \"LOADS_FRIDGE_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_INVLOSS_WH' THEN s END), 0) AS \"LOADS_INVLOSS_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_IT_WH' THEN s END), 0) AS \"LOADS_IT_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_KITCHEN_WH' THEN s END), 0) AS \"LOADS_KITCHEN_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_LIGHTS_WH' THEN s END), 0) AS \"LOADS_LIGHTS_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_PACKHEATER_WH' THEN s END), 0) AS \"LOADS_PACKHEATER_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_RECU_WH' THEN s END), 0) AS \"LOADS_RECU_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_REST_WH' THEN s END), 0) AS \"LOADS_REST_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_SOCKETS_WH' THEN s END), 0) AS \"LOADS_SOCKETS_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_TECHROOM_WH' THEN s END), 0) AS \"LOADS_TECHROOM_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_WASHER_WH' THEN s END), 0) AS \"LOADS_WASHER_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_WATERHEATER_WH' THEN s END), 0) AS \"LOADS_WATERHEATER_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_WORKSHOP_WH' THEN s END), 0) AS \"LOADS_WORKSHOP_WH\"\n  FROM h\n  GROUP BY 1\n)\nSELECT substr('JanFebMarAprMayJunJulAugSepOctNovDec', CAST(strftime('%m', k, 'unixepoch', 'localtime') AS INTEGER) * 3 - 2, 3) || ' ' || CAST(strftime('%d', k, 'unixepoch', 'localtime') AS INTEGER) AS day,\n       (\"LOADS_FRIDGE_WH\") / 1000.0 AS \"Fridge\",\n       (\"LOADS_TECHROOM_WH\") / 1000.0 AS \"Technical room\",\n       (\"LOADS_KITCHEN_WH\") / 1000.0 AS \"Kitchen\",\n       (\"LOADS_WASHER_WH\") / 1000.0 AS \"Washing machine\",\n       (\"LOADS_SOCKETS_WH\") / 1000.0 AS \"Sockets\",\n       (\"LOADS_WATERHEATER_WH\") / 1000.0 AS \"Water heater\",\n       (\"LOADS_LIGHTS_WH\") / 1000.0 AS \"Lights\",\n       (\"LOADS_RECU_WH\") / 1000.0 AS \"Recuperation\",\n       (\"LOADS_IT_WH\") / 1000.0 AS \"IT\",\n       (\"LOADS_WORKSHOP_WH\") / 1000.0 AS \"Workshop\",\n       (\"LOADS_EVSE_WH\") / 1000.0 AS \"EV charger\",\n       (\"LOADS_AIRCON_WH\") / 1000.0 AS \"Workshop air conditioner\",\n       (\"LOADS_PACKHEATER_WH\") / 1000.0 AS \"Pack heater\",\n       (\"LOADS_INVLOSS_WH\") / 1000.0 AS \"Inverter losses\",\n       (\"LOADS_REST_WH\") / 1000.0 AS \"Rest\"\nFROM p\nORDER BY k",
+          "queryText": "-- sums per local day: counters = SUM of the 15 min increments, powers (_W) = SUM of the 15 min means / 4\nWITH q AS (SELECT $__from / 1000 AS f, $__to / 1000 AS t, $__interval_ms / 1000 AS i),\nh AS (\n  SELECT v.name AS name, x.ts - x.ts % 3600 AS hr, SUM(x.value) AS s\n  FROM q, vars v CROSS JOIN agg_15min x ON x.var_id = v.id AND x.ts >= CAST(strftime('%s', date(q.f, 'unixepoch', 'localtime', '+1 day'), 'utc') AS INTEGER) AND x.ts < q.t\n  WHERE v.name IN ('LOADS_AIRCON_WH', 'LOADS_EVSE_WH', 'LOADS_FRIDGE_WH', 'LOADS_INVLOSS_WH', 'LOADS_IT_WH', 'LOADS_KITCHEN_WH', 'LOADS_LIGHTS_WH', 'LOADS_PACKHEATER_WH', 'LOADS_RECU_WH', 'LOADS_REST_WH', 'LOADS_SOCKETS_WH', 'LOADS_TECHROOM_WH', 'LOADS_WASHER_WH', 'LOADS_WATERHEATER_WH', 'LOADS_WORKSHOP_WH')\n  GROUP BY 1, 2\n),\np AS (\n  SELECT CAST(strftime('%s', date(hr, 'unixepoch', 'localtime'), 'utc') AS INTEGER) AS k,\n    COALESCE(SUM(CASE WHEN name = 'LOADS_AIRCON_WH' THEN s END), 0) AS \"LOADS_AIRCON_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_EVSE_WH' THEN s END), 0) AS \"LOADS_EVSE_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_FRIDGE_WH' THEN s END), 0) AS \"LOADS_FRIDGE_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_INVLOSS_WH' THEN s END), 0) AS \"LOADS_INVLOSS_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_IT_WH' THEN s END), 0) AS \"LOADS_IT_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_KITCHEN_WH' THEN s END), 0) AS \"LOADS_KITCHEN_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_LIGHTS_WH' THEN s END), 0) AS \"LOADS_LIGHTS_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_PACKHEATER_WH' THEN s END), 0) AS \"LOADS_PACKHEATER_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_RECU_WH' THEN s END), 0) AS \"LOADS_RECU_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_REST_WH' THEN s END), 0) AS \"LOADS_REST_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_SOCKETS_WH' THEN s END), 0) AS \"LOADS_SOCKETS_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_TECHROOM_WH' THEN s END), 0) AS \"LOADS_TECHROOM_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_WASHER_WH' THEN s END), 0) AS \"LOADS_WASHER_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_WATERHEATER_WH' THEN s END), 0) AS \"LOADS_WATERHEATER_WH\",\n    COALESCE(SUM(CASE WHEN name = 'LOADS_WORKSHOP_WH' THEN s END), 0) AS \"LOADS_WORKSHOP_WH\"\n  FROM h\n  GROUP BY 1\n)\nSELECT substr('JanFebMarAprMayJunJulAugSepOctNovDec', CAST(strftime('%m', k, 'unixepoch', 'localtime') AS INTEGER) * 3 - 2, 3) || ' ' || CAST(strftime('%d', k, 'unixepoch', 'localtime') AS INTEGER) AS day,\n       (\"LOADS_FRIDGE_WH\") / 1000.0 AS \"Fridge\",\n       (\"LOADS_TECHROOM_WH\") / 1000.0 AS \"Technical room\",\n       (\"LOADS_KITCHEN_WH\") / 1000.0 AS \"Kitchen\",\n       (\"LOADS_WASHER_WH\") / 1000.0 AS \"Washing machine\",\n       (\"LOADS_SOCKETS_WH\") / 1000.0 AS \"Sockets\",\n       (\"LOADS_WATERHEATER_WH\") / 1000.0 AS \"Water heater\",\n       (\"LOADS_LIGHTS_WH\") / 1000.0 AS \"Lights\",\n       (\"LOADS_RECU_WH\") / 1000.0 AS \"Recuperation\",\n       (\"LOADS_IT_WH\") / 1000.0 AS \"IT\",\n       (\"LOADS_WORKSHOP_WH\") / 1000.0 AS \"Workshop\",\n       (\"LOADS_EVSE_WH\") / 1000.0 AS \"EV charger\",\n       (\"LOADS_AIRCON_WH\") / 1000.0 AS \"Workshop air conditioner\",\n       (\"LOADS_PACKHEATER_WH\") / 1000.0 AS \"Pack heater\",\n       (\"LOADS_INVLOSS_WH\") / 1000.0 AS \"Inverter losses\",\n       (\"LOADS_REST_WH\") / 1000.0 AS \"Rest\"\nFROM p\nORDER BY k",
           "timeColumns": []
         }
       ],
@@ -666,7 +696,7 @@
     {
       "type": "timeseries",
       "title": "Loads power",
-      "description": "Stacked: the top is the total load (LOAD_W). Same categories as Loads per day. Lights and Recuperation are computed (light states x measured power / 0.9 DC/DC; fan PWM formula), not measured. Other = load - all categories; noisy, the sources refresh at different rates.",
+      "description": "Stacked: the top is the total load (LOAD_W). The loads model of UhaGatePy (loads.yaml), same loads and colours as Loads per day and the web Loads page. Lights, Recuperation, IT, Pack heater and Inverter losses are computed, not measured. Rest = total - all loads (can be negative for a moment while the meters lag). The breakdown starts with UhaGatePy 0.6.0 (deployed 2026-11-30); older days are not recomputed.",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "uhalog"
@@ -712,6 +742,21 @@
           {
             "matcher": {
               "id": "byName",
+              "options": "Technical room"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#b877d9"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
               "options": "Kitchen"
             },
             "properties": [
@@ -742,22 +787,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Technical room"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#b877d9"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Other circuits"
+              "options": "Sockets"
             },
             "properties": [
               {
@@ -765,6 +795,66 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "#8ab8ff"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Water heater"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#f2495c"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Lights"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#fade2a"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Recuperation"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#f48fb1"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "IT"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#6ed0e0"
                 }
               }
             ]
@@ -817,14 +907,14 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Water heater"
+              "options": "Pack heater"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#f2495c"
+                  "fixedColor": "#ff7383"
                 }
               }
             ]
@@ -832,7 +922,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Axpert losses"
+              "options": "Inverter losses"
             },
             "properties": [
               {
@@ -847,37 +937,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Lights"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#fade2a"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Recuperation"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#f48fb1"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Other"
+              "options": "Rest"
             },
             "properties": [
               {
@@ -910,8 +970,8 @@
             "uid": "uhalog"
           },
           "queryType": "time series",
-          "rawQueryText": "-- computed from the bucket means (raw up to 2 days, agg_15min beyond)\nWITH q AS (SELECT $__from / 1000 AS f, $__to / 1000 AS t, $__interval_ms / 1000 AS i),\nlw_iv AS (\n  SELECT name, MAX(ts, q.f) AS ts, MIN(COALESCE(te, MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER))), MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER))) AS te, w FROM (\n    SELECT v.name AS name, x.ts, x.value * (CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 22.2 WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 17.6 WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 18.3 WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 7.6 WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 8.9 WHEN 'ST_LIGHT_BATHROOM' THEN 17.1 WHEN 'ST_LIGHT_STAIR_STEPS' THEN 25.6 WHEN 'ST_LIGHT_HALLWAY' THEN 20.3 WHEN 'ST_LIGHT_LIVING_ROOM' THEN 8.5 WHEN 'ST_LIGHT_DINING_ROOM' THEN 7.2 WHEN 'ST_LIGHT_KITCHEN' THEN 10.2 WHEN 'ST_LIGHT_WASHBASIN' THEN 8.0 WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 30.5 WHEN 'ST_LIGHT_KOLARNA' THEN 24.0 WHEN 'ST_LIGHT_SKLEP' THEN 24.0 END) / 100.0 / 0.9 AS w, LEAD(x.ts) OVER (PARTITION BY x.var_id ORDER BY x.ts) AS te\n    FROM q, vars v CROSS JOIN events x ON x.var_id = v.id AND x.ts < MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER))\n         AND x.ts >= COALESCE((SELECT MAX(e.ts) FROM events e WHERE e.var_id = v.id AND e.ts <= q.f), 0)\n    WHERE v.name IN ('ST_LIGHT_LOFT_WEST', 'ST_LIGHT_LOFT_EAST_1', 'ST_LIGHT_LOFT_EAST_2', 'ST_LIGHT_BEDROOM_SOUTH', 'ST_LIGHT_BEDROOM_NORTH', 'ST_LIGHT_BATHROOM', 'ST_LIGHT_STAIR_STEPS', 'ST_LIGHT_HALLWAY', 'ST_LIGHT_LIVING_ROOM', 'ST_LIGHT_DINING_ROOM', 'ST_LIGHT_KITCHEN', 'ST_LIGHT_WASHBASIN', 'ST_LIGHT_KITCHEN_COUNTER', 'ST_LIGHT_KOLARNA', 'ST_LIGHT_SKLEP')\n  ), q WHERE w > 0 AND COALESCE(te, MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER))) > q.f\n),\nlw_b(a, te, w, b) AS (\n  SELECT ts, te, w, CASE WHEN q.t - q.f > 5184000 THEN 86400 WHEN q.t - q.f > 172800 THEN max(q.i, 900) ELSE max(q.i, 60) END FROM lw_iv, q\n  UNION ALL\n  SELECT a - (a + CASE WHEN b >= 86400 THEN 3600 ELSE 0 END) % b + b, te, w, b FROM lw_b WHERE a - (a + CASE WHEN b >= 86400 THEN 3600 ELSE 0 END) % b + b < te\n),\nsrc AS (\n  SELECT v.name, x.ts, x.value, max(q.i, 60) AS b\n  FROM q, vars v CROSS JOIN raw x ON x.var_id = v.id AND x.ts >= q.f AND x.ts < q.t\n  WHERE v.name IN ('AXPERT_LOAD_W', 'EL_HEATER_CURRENT_A', 'LOAD_W', 'POW_AXPERT_W', 'POW_EVSE_W', 'POW_FRIDGE_W', 'POW_KITCHEN_W', 'POW_OTHER_W', 'POW_TECHM_W', 'POW_WASCHMACHINE_W', 'POW_WS_HEATING_W', 'RECU_FAN_F', 'RECU_FAN_WASTE', 'STRG1_VOLTAGE_V') AND q.t - q.f <= 172800\n  UNION ALL\n  SELECT v.name, x.ts, x.value, CASE WHEN q.t - q.f > 5184000 THEN 86400 ELSE max(q.i, 900) END\n  FROM q, vars v CROSS JOIN agg_15min x ON x.var_id = v.id AND x.ts >= q.f AND x.ts < q.t\n  WHERE v.name IN ('AXPERT_LOAD_W', 'EL_HEATER_CURRENT_A', 'LOAD_W', 'POW_AXPERT_W', 'POW_EVSE_W', 'POW_FRIDGE_W', 'POW_KITCHEN_W', 'POW_OTHER_W', 'POW_TECHM_W', 'POW_WASCHMACHINE_W', 'POW_WS_HEATING_W', 'RECU_FAN_F', 'RECU_FAN_WASTE', 'STRG1_VOLTAGE_V') AND q.t - q.f > 172800\n  UNION ALL\n  SELECT 'LIGHTS_W', a, (MIN(te, a - (a + CASE WHEN b >= 86400 THEN 3600 ELSE 0 END) % b + b) - a) * w / b, b FROM lw_b\n),\np AS (\n  SELECT CASE WHEN b >= 86400 THEN ts - (ts + 3600) % 86400 ELSE ts - ts % b END AS time,\n    AVG(CASE WHEN name = 'AXPERT_LOAD_W' THEN value END) AS \"AXPERT_LOAD_W\",\n    AVG(CASE WHEN name = 'EL_HEATER_CURRENT_A' THEN value END) AS \"EL_HEATER_CURRENT_A\",\n    SUM(CASE WHEN name = 'LIGHTS_W' THEN value END) AS \"LIGHTS_W\",\n    AVG(CASE WHEN name = 'LOAD_W' THEN value END) AS \"LOAD_W\",\n    AVG(CASE WHEN name = 'POW_AXPERT_W' THEN value END) AS \"POW_AXPERT_W\",\n    AVG(CASE WHEN name = 'POW_EVSE_W' THEN value END) AS \"POW_EVSE_W\",\n    AVG(CASE WHEN name = 'POW_FRIDGE_W' THEN value END) AS \"POW_FRIDGE_W\",\n    AVG(CASE WHEN name = 'POW_KITCHEN_W' THEN value END) AS \"POW_KITCHEN_W\",\n    AVG(CASE WHEN name = 'POW_OTHER_W' THEN value END) AS \"POW_OTHER_W\",\n    AVG(CASE WHEN name = 'POW_TECHM_W' THEN value END) AS \"POW_TECHM_W\",\n    AVG(CASE WHEN name = 'POW_WASCHMACHINE_W' THEN value END) AS \"POW_WASCHMACHINE_W\",\n    AVG(CASE WHEN name = 'POW_WS_HEATING_W' THEN value END) AS \"POW_WS_HEATING_W\",\n    AVG(CASE WHEN name = 'RECU_FAN_F' THEN value END) AS \"RECU_FAN_F\",\n    AVG(CASE WHEN name = 'RECU_FAN_WASTE' THEN value END) AS \"RECU_FAN_WASTE\",\n    AVG(CASE WHEN name = 'STRG1_VOLTAGE_V' THEN value END) AS \"STRG1_VOLTAGE_V\"\n  FROM src\n  GROUP BY 1\n)\nSELECT time,\n       \"POW_FRIDGE_W\" AS \"Fridge\",\n       \"POW_KITCHEN_W\" AS \"Kitchen\",\n       \"POW_WASCHMACHINE_W\" AS \"Washing machine\",\n       \"POW_TECHM_W\" AS \"Technical room\",\n       \"POW_OTHER_W\" AS \"Other circuits\",\n       \"POW_AXPERT_W\" - \"POW_EVSE_W\" AS \"Workshop\",\n       \"POW_EVSE_W\" AS \"EV charger\",\n       \"POW_WS_HEATING_W\" AS \"Workshop air conditioner\",\n       \"EL_HEATER_CURRENT_A\" * \"STRG1_VOLTAGE_V\" AS \"Water heater\",\n       \"AXPERT_LOAD_W\" - \"POW_AXPERT_W\" AS \"Axpert losses\",\n       COALESCE(\"LIGHTS_W\", 0) AS \"Lights\",\n       (CASE WHEN \"RECU_FAN_F\" > 0 THEN 2.38 + 69.7 * pow(\"RECU_FAN_F\" / 100.0, 2.54) ELSE 0 END) + (CASE WHEN \"RECU_FAN_WASTE\" > 0 THEN 2.38 + 69.7 * pow(\"RECU_FAN_WASTE\" / 100.0, 2.54) ELSE 0 END) AS \"Recuperation\",\n       (\"LOAD_W\") - (\"POW_FRIDGE_W\") - (\"POW_KITCHEN_W\") - (\"POW_WASCHMACHINE_W\") - (\"POW_TECHM_W\") - (\"POW_OTHER_W\") - (\"POW_AXPERT_W\" - \"POW_EVSE_W\") - (\"POW_EVSE_W\") - (\"POW_WS_HEATING_W\") - (\"EL_HEATER_CURRENT_A\" * \"STRG1_VOLTAGE_V\") - (\"AXPERT_LOAD_W\" - \"POW_AXPERT_W\") - (COALESCE(\"LIGHTS_W\", 0)) - ((CASE WHEN \"RECU_FAN_F\" > 0 THEN 2.38 + 69.7 * pow(\"RECU_FAN_F\" / 100.0, 2.54) ELSE 0 END) + (CASE WHEN \"RECU_FAN_WASTE\" > 0 THEN 2.38 + 69.7 * pow(\"RECU_FAN_WASTE\" / 100.0, 2.54) ELSE 0 END)) AS \"Other\"\nFROM p\nORDER BY 1",
-          "queryText": "-- computed from the bucket means (raw up to 2 days, agg_15min beyond)\nWITH q AS (SELECT $__from / 1000 AS f, $__to / 1000 AS t, $__interval_ms / 1000 AS i),\nlw_iv AS (\n  SELECT name, MAX(ts, q.f) AS ts, MIN(COALESCE(te, MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER))), MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER))) AS te, w FROM (\n    SELECT v.name AS name, x.ts, x.value * (CASE v.name WHEN 'ST_LIGHT_LOFT_WEST' THEN 22.2 WHEN 'ST_LIGHT_LOFT_EAST_1' THEN 17.6 WHEN 'ST_LIGHT_LOFT_EAST_2' THEN 18.3 WHEN 'ST_LIGHT_BEDROOM_SOUTH' THEN 7.6 WHEN 'ST_LIGHT_BEDROOM_NORTH' THEN 8.9 WHEN 'ST_LIGHT_BATHROOM' THEN 17.1 WHEN 'ST_LIGHT_STAIR_STEPS' THEN 25.6 WHEN 'ST_LIGHT_HALLWAY' THEN 20.3 WHEN 'ST_LIGHT_LIVING_ROOM' THEN 8.5 WHEN 'ST_LIGHT_DINING_ROOM' THEN 7.2 WHEN 'ST_LIGHT_KITCHEN' THEN 10.2 WHEN 'ST_LIGHT_WASHBASIN' THEN 8.0 WHEN 'ST_LIGHT_KITCHEN_COUNTER' THEN 30.5 WHEN 'ST_LIGHT_KOLARNA' THEN 24.0 WHEN 'ST_LIGHT_SKLEP' THEN 24.0 END) / 100.0 / 0.9 AS w, LEAD(x.ts) OVER (PARTITION BY x.var_id ORDER BY x.ts) AS te\n    FROM q, vars v CROSS JOIN events x ON x.var_id = v.id AND x.ts < MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER))\n         AND x.ts >= COALESCE((SELECT MAX(e.ts) FROM events e WHERE e.var_id = v.id AND e.ts <= q.f), 0)\n    WHERE v.name IN ('ST_LIGHT_LOFT_WEST', 'ST_LIGHT_LOFT_EAST_1', 'ST_LIGHT_LOFT_EAST_2', 'ST_LIGHT_BEDROOM_SOUTH', 'ST_LIGHT_BEDROOM_NORTH', 'ST_LIGHT_BATHROOM', 'ST_LIGHT_STAIR_STEPS', 'ST_LIGHT_HALLWAY', 'ST_LIGHT_LIVING_ROOM', 'ST_LIGHT_DINING_ROOM', 'ST_LIGHT_KITCHEN', 'ST_LIGHT_WASHBASIN', 'ST_LIGHT_KITCHEN_COUNTER', 'ST_LIGHT_KOLARNA', 'ST_LIGHT_SKLEP')\n  ), q WHERE w > 0 AND COALESCE(te, MIN(q.t, CAST(strftime('%s', 'now') AS INTEGER))) > q.f\n),\nlw_b(a, te, w, b) AS (\n  SELECT ts, te, w, CASE WHEN q.t - q.f > 5184000 THEN 86400 WHEN q.t - q.f > 172800 THEN max(q.i, 900) ELSE max(q.i, 60) END FROM lw_iv, q\n  UNION ALL\n  SELECT a - (a + CASE WHEN b >= 86400 THEN 3600 ELSE 0 END) % b + b, te, w, b FROM lw_b WHERE a - (a + CASE WHEN b >= 86400 THEN 3600 ELSE 0 END) % b + b < te\n),\nsrc AS (\n  SELECT v.name, x.ts, x.value, max(q.i, 60) AS b\n  FROM q, vars v CROSS JOIN raw x ON x.var_id = v.id AND x.ts >= q.f AND x.ts < q.t\n  WHERE v.name IN ('AXPERT_LOAD_W', 'EL_HEATER_CURRENT_A', 'LOAD_W', 'POW_AXPERT_W', 'POW_EVSE_W', 'POW_FRIDGE_W', 'POW_KITCHEN_W', 'POW_OTHER_W', 'POW_TECHM_W', 'POW_WASCHMACHINE_W', 'POW_WS_HEATING_W', 'RECU_FAN_F', 'RECU_FAN_WASTE', 'STRG1_VOLTAGE_V') AND q.t - q.f <= 172800\n  UNION ALL\n  SELECT v.name, x.ts, x.value, CASE WHEN q.t - q.f > 5184000 THEN 86400 ELSE max(q.i, 900) END\n  FROM q, vars v CROSS JOIN agg_15min x ON x.var_id = v.id AND x.ts >= q.f AND x.ts < q.t\n  WHERE v.name IN ('AXPERT_LOAD_W', 'EL_HEATER_CURRENT_A', 'LOAD_W', 'POW_AXPERT_W', 'POW_EVSE_W', 'POW_FRIDGE_W', 'POW_KITCHEN_W', 'POW_OTHER_W', 'POW_TECHM_W', 'POW_WASCHMACHINE_W', 'POW_WS_HEATING_W', 'RECU_FAN_F', 'RECU_FAN_WASTE', 'STRG1_VOLTAGE_V') AND q.t - q.f > 172800\n  UNION ALL\n  SELECT 'LIGHTS_W', a, (MIN(te, a - (a + CASE WHEN b >= 86400 THEN 3600 ELSE 0 END) % b + b) - a) * w / b, b FROM lw_b\n),\np AS (\n  SELECT CASE WHEN b >= 86400 THEN ts - (ts + 3600) % 86400 ELSE ts - ts % b END AS time,\n    AVG(CASE WHEN name = 'AXPERT_LOAD_W' THEN value END) AS \"AXPERT_LOAD_W\",\n    AVG(CASE WHEN name = 'EL_HEATER_CURRENT_A' THEN value END) AS \"EL_HEATER_CURRENT_A\",\n    SUM(CASE WHEN name = 'LIGHTS_W' THEN value END) AS \"LIGHTS_W\",\n    AVG(CASE WHEN name = 'LOAD_W' THEN value END) AS \"LOAD_W\",\n    AVG(CASE WHEN name = 'POW_AXPERT_W' THEN value END) AS \"POW_AXPERT_W\",\n    AVG(CASE WHEN name = 'POW_EVSE_W' THEN value END) AS \"POW_EVSE_W\",\n    AVG(CASE WHEN name = 'POW_FRIDGE_W' THEN value END) AS \"POW_FRIDGE_W\",\n    AVG(CASE WHEN name = 'POW_KITCHEN_W' THEN value END) AS \"POW_KITCHEN_W\",\n    AVG(CASE WHEN name = 'POW_OTHER_W' THEN value END) AS \"POW_OTHER_W\",\n    AVG(CASE WHEN name = 'POW_TECHM_W' THEN value END) AS \"POW_TECHM_W\",\n    AVG(CASE WHEN name = 'POW_WASCHMACHINE_W' THEN value END) AS \"POW_WASCHMACHINE_W\",\n    AVG(CASE WHEN name = 'POW_WS_HEATING_W' THEN value END) AS \"POW_WS_HEATING_W\",\n    AVG(CASE WHEN name = 'RECU_FAN_F' THEN value END) AS \"RECU_FAN_F\",\n    AVG(CASE WHEN name = 'RECU_FAN_WASTE' THEN value END) AS \"RECU_FAN_WASTE\",\n    AVG(CASE WHEN name = 'STRG1_VOLTAGE_V' THEN value END) AS \"STRG1_VOLTAGE_V\"\n  FROM src\n  GROUP BY 1\n)\nSELECT time,\n       \"POW_FRIDGE_W\" AS \"Fridge\",\n       \"POW_KITCHEN_W\" AS \"Kitchen\",\n       \"POW_WASCHMACHINE_W\" AS \"Washing machine\",\n       \"POW_TECHM_W\" AS \"Technical room\",\n       \"POW_OTHER_W\" AS \"Other circuits\",\n       \"POW_AXPERT_W\" - \"POW_EVSE_W\" AS \"Workshop\",\n       \"POW_EVSE_W\" AS \"EV charger\",\n       \"POW_WS_HEATING_W\" AS \"Workshop air conditioner\",\n       \"EL_HEATER_CURRENT_A\" * \"STRG1_VOLTAGE_V\" AS \"Water heater\",\n       \"AXPERT_LOAD_W\" - \"POW_AXPERT_W\" AS \"Axpert losses\",\n       COALESCE(\"LIGHTS_W\", 0) AS \"Lights\",\n       (CASE WHEN \"RECU_FAN_F\" > 0 THEN 2.38 + 69.7 * pow(\"RECU_FAN_F\" / 100.0, 2.54) ELSE 0 END) + (CASE WHEN \"RECU_FAN_WASTE\" > 0 THEN 2.38 + 69.7 * pow(\"RECU_FAN_WASTE\" / 100.0, 2.54) ELSE 0 END) AS \"Recuperation\",\n       (\"LOAD_W\") - (\"POW_FRIDGE_W\") - (\"POW_KITCHEN_W\") - (\"POW_WASCHMACHINE_W\") - (\"POW_TECHM_W\") - (\"POW_OTHER_W\") - (\"POW_AXPERT_W\" - \"POW_EVSE_W\") - (\"POW_EVSE_W\") - (\"POW_WS_HEATING_W\") - (\"EL_HEATER_CURRENT_A\" * \"STRG1_VOLTAGE_V\") - (\"AXPERT_LOAD_W\" - \"POW_AXPERT_W\") - (COALESCE(\"LIGHTS_W\", 0)) - ((CASE WHEN \"RECU_FAN_F\" > 0 THEN 2.38 + 69.7 * pow(\"RECU_FAN_F\" / 100.0, 2.54) ELSE 0 END) + (CASE WHEN \"RECU_FAN_WASTE\" > 0 THEN 2.38 + 69.7 * pow(\"RECU_FAN_WASTE\" / 100.0, 2.54) ELSE 0 END)) AS \"Other\"\nFROM p\nORDER BY 1",
+          "rawQueryText": "-- computed from the bucket means (raw up to 2 days, agg_15min beyond)\nWITH q AS (SELECT $__from / 1000 AS f, $__to / 1000 AS t, $__interval_ms / 1000 AS i),\nsrc AS (\n  SELECT v.name, x.ts, x.value, max(q.i, 60) AS b\n  FROM q, vars v CROSS JOIN raw x ON x.var_id = v.id AND x.ts >= q.f AND x.ts < q.t\n  WHERE v.name IN ('LOADS_AIRCON_W', 'LOADS_EVSE_W', 'LOADS_FRIDGE_W', 'LOADS_INVLOSS_W', 'LOADS_IT_W', 'LOADS_KITCHEN_W', 'LOADS_LIGHTS_W', 'LOADS_PACKHEATER_W', 'LOADS_RECU_W', 'LOADS_REST_W', 'LOADS_SOCKETS_W', 'LOADS_TECHROOM_W', 'LOADS_WASHER_W', 'LOADS_WATERHEATER_W', 'LOADS_WORKSHOP_W') AND q.t - q.f <= 172800\n  UNION ALL\n  SELECT v.name, x.ts, x.value, CASE WHEN q.t - q.f > 5184000 THEN 86400 ELSE max(q.i, 900) END\n  FROM q, vars v CROSS JOIN agg_15min x ON x.var_id = v.id AND x.ts >= q.f AND x.ts < q.t\n  WHERE v.name IN ('LOADS_AIRCON_W', 'LOADS_EVSE_W', 'LOADS_FRIDGE_W', 'LOADS_INVLOSS_W', 'LOADS_IT_W', 'LOADS_KITCHEN_W', 'LOADS_LIGHTS_W', 'LOADS_PACKHEATER_W', 'LOADS_RECU_W', 'LOADS_REST_W', 'LOADS_SOCKETS_W', 'LOADS_TECHROOM_W', 'LOADS_WASHER_W', 'LOADS_WATERHEATER_W', 'LOADS_WORKSHOP_W') AND q.t - q.f > 172800\n),\np AS (\n  SELECT CASE WHEN b >= 86400 THEN ts - (ts + 3600) % 86400 ELSE ts - ts % b END AS time,\n    AVG(CASE WHEN name = 'LOADS_AIRCON_W' THEN value END) AS \"LOADS_AIRCON_W\",\n    AVG(CASE WHEN name = 'LOADS_EVSE_W' THEN value END) AS \"LOADS_EVSE_W\",\n    AVG(CASE WHEN name = 'LOADS_FRIDGE_W' THEN value END) AS \"LOADS_FRIDGE_W\",\n    AVG(CASE WHEN name = 'LOADS_INVLOSS_W' THEN value END) AS \"LOADS_INVLOSS_W\",\n    AVG(CASE WHEN name = 'LOADS_IT_W' THEN value END) AS \"LOADS_IT_W\",\n    AVG(CASE WHEN name = 'LOADS_KITCHEN_W' THEN value END) AS \"LOADS_KITCHEN_W\",\n    AVG(CASE WHEN name = 'LOADS_LIGHTS_W' THEN value END) AS \"LOADS_LIGHTS_W\",\n    AVG(CASE WHEN name = 'LOADS_PACKHEATER_W' THEN value END) AS \"LOADS_PACKHEATER_W\",\n    AVG(CASE WHEN name = 'LOADS_RECU_W' THEN value END) AS \"LOADS_RECU_W\",\n    AVG(CASE WHEN name = 'LOADS_REST_W' THEN value END) AS \"LOADS_REST_W\",\n    AVG(CASE WHEN name = 'LOADS_SOCKETS_W' THEN value END) AS \"LOADS_SOCKETS_W\",\n    AVG(CASE WHEN name = 'LOADS_TECHROOM_W' THEN value END) AS \"LOADS_TECHROOM_W\",\n    AVG(CASE WHEN name = 'LOADS_WASHER_W' THEN value END) AS \"LOADS_WASHER_W\",\n    AVG(CASE WHEN name = 'LOADS_WATERHEATER_W' THEN value END) AS \"LOADS_WATERHEATER_W\",\n    AVG(CASE WHEN name = 'LOADS_WORKSHOP_W' THEN value END) AS \"LOADS_WORKSHOP_W\"\n  FROM src\n  GROUP BY 1\n)\nSELECT time,\n       \"LOADS_FRIDGE_W\" AS \"Fridge\",\n       \"LOADS_TECHROOM_W\" AS \"Technical room\",\n       \"LOADS_KITCHEN_W\" AS \"Kitchen\",\n       \"LOADS_WASHER_W\" AS \"Washing machine\",\n       \"LOADS_SOCKETS_W\" AS \"Sockets\",\n       \"LOADS_WATERHEATER_W\" AS \"Water heater\",\n       \"LOADS_LIGHTS_W\" AS \"Lights\",\n       \"LOADS_RECU_W\" AS \"Recuperation\",\n       \"LOADS_IT_W\" AS \"IT\",\n       \"LOADS_WORKSHOP_W\" AS \"Workshop\",\n       \"LOADS_EVSE_W\" AS \"EV charger\",\n       \"LOADS_AIRCON_W\" AS \"Workshop air conditioner\",\n       \"LOADS_PACKHEATER_W\" AS \"Pack heater\",\n       \"LOADS_INVLOSS_W\" AS \"Inverter losses\",\n       \"LOADS_REST_W\" AS \"Rest\"\nFROM p\nORDER BY 1",
+          "queryText": "-- computed from the bucket means (raw up to 2 days, agg_15min beyond)\nWITH q AS (SELECT $__from / 1000 AS f, $__to / 1000 AS t, $__interval_ms / 1000 AS i),\nsrc AS (\n  SELECT v.name, x.ts, x.value, max(q.i, 60) AS b\n  FROM q, vars v CROSS JOIN raw x ON x.var_id = v.id AND x.ts >= q.f AND x.ts < q.t\n  WHERE v.name IN ('LOADS_AIRCON_W', 'LOADS_EVSE_W', 'LOADS_FRIDGE_W', 'LOADS_INVLOSS_W', 'LOADS_IT_W', 'LOADS_KITCHEN_W', 'LOADS_LIGHTS_W', 'LOADS_PACKHEATER_W', 'LOADS_RECU_W', 'LOADS_REST_W', 'LOADS_SOCKETS_W', 'LOADS_TECHROOM_W', 'LOADS_WASHER_W', 'LOADS_WATERHEATER_W', 'LOADS_WORKSHOP_W') AND q.t - q.f <= 172800\n  UNION ALL\n  SELECT v.name, x.ts, x.value, CASE WHEN q.t - q.f > 5184000 THEN 86400 ELSE max(q.i, 900) END\n  FROM q, vars v CROSS JOIN agg_15min x ON x.var_id = v.id AND x.ts >= q.f AND x.ts < q.t\n  WHERE v.name IN ('LOADS_AIRCON_W', 'LOADS_EVSE_W', 'LOADS_FRIDGE_W', 'LOADS_INVLOSS_W', 'LOADS_IT_W', 'LOADS_KITCHEN_W', 'LOADS_LIGHTS_W', 'LOADS_PACKHEATER_W', 'LOADS_RECU_W', 'LOADS_REST_W', 'LOADS_SOCKETS_W', 'LOADS_TECHROOM_W', 'LOADS_WASHER_W', 'LOADS_WATERHEATER_W', 'LOADS_WORKSHOP_W') AND q.t - q.f > 172800\n),\np AS (\n  SELECT CASE WHEN b >= 86400 THEN ts - (ts + 3600) % 86400 ELSE ts - ts % b END AS time,\n    AVG(CASE WHEN name = 'LOADS_AIRCON_W' THEN value END) AS \"LOADS_AIRCON_W\",\n    AVG(CASE WHEN name = 'LOADS_EVSE_W' THEN value END) AS \"LOADS_EVSE_W\",\n    AVG(CASE WHEN name = 'LOADS_FRIDGE_W' THEN value END) AS \"LOADS_FRIDGE_W\",\n    AVG(CASE WHEN name = 'LOADS_INVLOSS_W' THEN value END) AS \"LOADS_INVLOSS_W\",\n    AVG(CASE WHEN name = 'LOADS_IT_W' THEN value END) AS \"LOADS_IT_W\",\n    AVG(CASE WHEN name = 'LOADS_KITCHEN_W' THEN value END) AS \"LOADS_KITCHEN_W\",\n    AVG(CASE WHEN name = 'LOADS_LIGHTS_W' THEN value END) AS \"LOADS_LIGHTS_W\",\n    AVG(CASE WHEN name = 'LOADS_PACKHEATER_W' THEN value END) AS \"LOADS_PACKHEATER_W\",\n    AVG(CASE WHEN name = 'LOADS_RECU_W' THEN value END) AS \"LOADS_RECU_W\",\n    AVG(CASE WHEN name = 'LOADS_REST_W' THEN value END) AS \"LOADS_REST_W\",\n    AVG(CASE WHEN name = 'LOADS_SOCKETS_W' THEN value END) AS \"LOADS_SOCKETS_W\",\n    AVG(CASE WHEN name = 'LOADS_TECHROOM_W' THEN value END) AS \"LOADS_TECHROOM_W\",\n    AVG(CASE WHEN name = 'LOADS_WASHER_W' THEN value END) AS \"LOADS_WASHER_W\",\n    AVG(CASE WHEN name = 'LOADS_WATERHEATER_W' THEN value END) AS \"LOADS_WATERHEATER_W\",\n    AVG(CASE WHEN name = 'LOADS_WORKSHOP_W' THEN value END) AS \"LOADS_WORKSHOP_W\"\n  FROM src\n  GROUP BY 1\n)\nSELECT time,\n       \"LOADS_FRIDGE_W\" AS \"Fridge\",\n       \"LOADS_TECHROOM_W\" AS \"Technical room\",\n       \"LOADS_KITCHEN_W\" AS \"Kitchen\",\n       \"LOADS_WASHER_W\" AS \"Washing machine\",\n       \"LOADS_SOCKETS_W\" AS \"Sockets\",\n       \"LOADS_WATERHEATER_W\" AS \"Water heater\",\n       \"LOADS_LIGHTS_W\" AS \"Lights\",\n       \"LOADS_RECU_W\" AS \"Recuperation\",\n       \"LOADS_IT_W\" AS \"IT\",\n       \"LOADS_WORKSHOP_W\" AS \"Workshop\",\n       \"LOADS_EVSE_W\" AS \"EV charger\",\n       \"LOADS_AIRCON_W\" AS \"Workshop air conditioner\",\n       \"LOADS_PACKHEATER_W\" AS \"Pack heater\",\n       \"LOADS_INVLOSS_W\" AS \"Inverter losses\",\n       \"LOADS_REST_W\" AS \"Rest\"\nFROM p\nORDER BY 1",
           "timeColumns": [
             "time"
           ]

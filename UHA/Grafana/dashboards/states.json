@@ -194,7 +194,7 @@
     {
       "type": "timeseries",
       "title": "Light energy per day (kWh)",
-      "description": "From the battery: on-time x brightness % x measured power (YAML power_w) / 0.9 (DC/DC). The sum is the Lights category of UHA Energy.",
+      "description": "From the battery: on-time x brightness % x measured power (YAML power_w) / 0.9 (DC/DC, loads.yaml). The loads model (Lights in UHA Energy) integrates the same every second.",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "uhalog"

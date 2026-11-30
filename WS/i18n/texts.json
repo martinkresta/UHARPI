@@ -928,10 +928,6 @@
    "cz": "Rozptyl nad 50 mV je zvýrazněn.",
    "en": "Spread above 50 mV is highlighted."
   },
-  "mon.loads.todaybars": {
-   "cz": "Spotřeba dnes po okruzích",
-   "en": "Today's consumption per circuit"
-  },
   "mon.loads.victronnote": {
    "cz": "Victron zatím nemá vlastní elektroměr: ukazuje elektroměr topení dílny (jeho jedinou zátěž).",
    "en": "The Victron has no own meter yet: it shows the workshop heating meter (its only load)."
@@ -1377,12 +1373,80 @@
    "en": "Lights"
   },
   "mon.loads.recu": {
-   "cz": "Rekuperace (ventilátory)",
-   "en": "Recuperation (fans)"
+   "cz": "Rekuperace",
+   "en": "Recuperation"
   },
-  "mon.loads.computednote": {
-   "cz": "Světla a rekuperace nejsou měřené: výkon je spočítaný ze stavu světel × naměřený příkon / 0,9 (DC/DC) a z PWM ventilátorů. Dnešní energii web nepočítá (nemá historii), je v Grafaně.",
-   "en": "Lights and recuperation are not measured: the power is computed from the light states × measured power / 0.9 (DC/DC) and from the fan PWM. Today's energy is not computed on the web (no history), see Grafana."
+  "mon.loads.fridge": {
+   "cz": "Lednice",
+   "en": "Fridge"
+  },
+  "mon.loads.techroom": {
+   "cz": "Technická místnost",
+   "en": "Technical room"
+  },
+  "mon.loads.kitchen": {
+   "cz": "Kuchyně",
+   "en": "Kitchen"
+  },
+  "mon.loads.washer": {
+   "cz": "Pračka",
+   "en": "Washing machine"
+  },
+  "mon.loads.sockets": {
+   "cz": "Zásuvky",
+   "en": "Sockets"
+  },
+  "mon.loads.waterheater": {
+   "cz": "Ohřev vody",
+   "en": "Water heater"
+  },
+  "mon.loads.it": {
+   "cz": "IT",
+   "en": "IT"
+  },
+  "mon.loads.evse": {
+   "cz": "Nabíječka auta",
+   "en": "EV charger"
+  },
+  "mon.loads.aircon": {
+   "cz": "Klimatizace dílna",
+   "en": "Workshop air conditioner"
+  },
+  "mon.loads.packheater": {
+   "cz": "Ohřev akupacku",
+   "en": "Pack heater"
+  },
+  "mon.loads.invloss": {
+   "cz": "Ztráty měničů",
+   "en": "Inverter losses"
+  },
+  "mon.loads.rest": {
+   "cz": "Zbytek",
+   "en": "Rest"
+  },
+  "mon.loads.loads": {
+   "cz": "Spotřebiče",
+   "en": "Loads"
+  },
+  "mon.loads.load": {
+   "cz": "Spotřebič",
+   "en": "Load"
+  },
+  "mon.loads.share": {
+   "cz": "Podíl dnes",
+   "en": "Share today"
+  },
+  "mon.loads.sumtotal": {
+   "cz": "Celkem (měřeno)",
+   "en": "Total (measured)"
+  },
+  "mon.loads.modelnote": {
+   "cz": "Součet spotřebičů je vždy rovný měřené celkové spotřebě: řádek Zbytek je celkem minus ostatní (může být krátce záporný, když se elektroměry zpožďují). Světla, rekuperace, IT, ohřev akupacku a ztráty měničů nejsou měřené, ale spočítané (UhaGatePy, loads.yaml). Měniče jsou samostatný pohled, do součtu nepatří.",
+   "en": "The loads always add up to the measured total: Rest is the total minus all other loads (may be negative for a moment while the meters lag). Lights, recuperation, IT, pack heater and inverter losses are computed, not measured (UhaGatePy, loads.yaml). The inverters are a separate view, not part of the sum."
+  },
+  "mon.loads.nomodel": {
+   "cz": "Model spotřebičů není k dispozici (UhaGatePy bez loads.yaml).",
+   "en": "The loads model is not available (UhaGatePy without loads.yaml)."
   }
  },
  "vars": {
