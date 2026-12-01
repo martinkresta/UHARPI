@@ -24,8 +24,17 @@
 constants:
   dcdc_eff: 0.90          # 12 V / 24 V DC/DC converters (lights)
   inv_eff: 0.90           # efficiency of the 300 W / 3 kW / 5 kW / Victron inverters (losses = (1 / inv_eff - 1) x AC power)
-  it_w: 30                # IT (router, switch, Pi, ...), always on
-  pack_heater_w: 15       # akupack heater when ST_AKUPACK_HEATER is on
+  # infra_w: always-on base consumption that keeps the internet and the home automation running, Martin's
+  # measurement 2026-12-01 on the 48 V side x 53 V (typical battery voltage):
+  #   house 12 V DC/DC input, lights off: 0.305 A -> 16.2 W (CETIN optical converter, both Wi-Fi routers - the workshop
+  #     one via PoE -, switch, PoE adapters, RPi, all control boards on the 12 V branch, converter loss)
+  #   workshop base: ELECON_D + 12 V and 24 V DC/DC idle: 0.096 A -> 5.1 W
+  #   work desk at night (PC hibernating, monitor supplies on): 0.099 A -> 5.2 W
+  #   TV standby (Odroid N2 + 14 V DC/DC): 0.088 A -> 4.7 W
+  # total 31.2 W. When the desk or the TV are in use, the extra power goes to "rest".
+  infra_w: 31.2
+  pack_heater_w: 21.6     # akupack heater when ST_AKUPACK_HEATER is on: 0.81 A x 24 V = 19.4 W at the 24 V DC/DC output,
+                          # / 0.9 = 21.6 W from the battery (measured 2026-12-01)
   idle_ac300_w: 10        # inverter idle power when switched on (Martin's first estimates, to be measured)
   idle_ac3kw_w: 50
   idle_ac5kw_w: 70
@@ -87,10 +96,10 @@ loads:
     power: fan(RECU_FAN_F) + fan(RECU_FAN_WASTE)
     today: integrate
 
-  - key: it
+  - key: infra            # Infrastructure (was "it" until 2026-12-01, same id so the DB history continues)
     id: 10090
     color: "#6ed0e0"
-    power: it_w
+    power: infra_w
     today: integrate
 
   - key: workshop         # whole Axpert AC output without the EV charger (ENERGY_TOPOLOGY.md)
