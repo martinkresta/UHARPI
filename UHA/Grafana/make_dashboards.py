@@ -414,7 +414,7 @@ def energy_dashboard():
     loads_power = panel("Loads power", calc_sql(LOADS_POWER), "watt", 0, 44, 24, 10, stack=True, wide=True, fill=60,
                         colors=LOAD_COLORS,
                         desc="Stacked: the top is the total load (LOAD_W). The loads model of UhaGatePy (loads.yaml), "
-                             "same loads and colours as Loads per day and the web Loads page. Lights, Recuperation, IT, "
+                             "same loads and colours as Loads per day and the web Loads page. Lights, Recuperation, Infrastructure, "
                              "Pack heater and Inverter losses are computed, not measured. Rest = total - all loads "
                              "(can be negative for a moment while the meters lag). " + LOADS_SINCE)
     return dashboard("uha-energy", "UHA Energy", [

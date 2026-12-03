@@ -1400,9 +1400,9 @@
    "cz": "Ohřev vody",
    "en": "Water heater"
   },
-  "mon.loads.it": {
-   "cz": "IT",
-   "en": "IT"
+  "mon.loads.infra": {
+   "cz": "Infrastruktura",
+   "en": "Infrastructure"
   },
   "mon.loads.evse": {
    "cz": "Nabíječka auta",
