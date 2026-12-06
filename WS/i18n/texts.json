@@ -1229,8 +1229,8 @@
    "en": "AC output today"
   },
   "mon.energy.ax_loss": {
-   "cz": "Ztráty dnes (hrubě)",
-   "en": "Losses today (rough)"
+   "cz": "Ztráty dnes podle Axpertu (hrubě)",
+   "en": "Losses today per the Axpert (rough)"
   },
   "mon.loads.workshop": {
    "cz": "Dílna",
@@ -1441,8 +1441,8 @@
    "en": "Total (measured)"
   },
   "mon.loads.modelnote": {
-   "cz": "Součet spotřebičů je vždy rovný měřené celkové spotřebě: řádek Zbytek je celkem minus ostatní (může být krátce záporný, když se elektroměry zpožďují). Světla, rekuperace, IT, ohřev akupacku a ztráty měničů nejsou měřené, ale spočítané (UhaGatePy, loads.yaml). Měniče jsou samostatný pohled, do součtu nepatří.",
-   "en": "The loads always add up to the measured total: Rest is the total minus all other loads (may be negative for a moment while the meters lag). Lights, recuperation, IT, pack heater and inverter losses are computed, not measured (UhaGatePy, loads.yaml). The inverters are a separate view, not part of the sum."
+   "cz": "Součet spotřebičů je vždy rovný měřené celkové spotřebě: řádek Zbytek je celkem minus ostatní (může být krátce záporný, když se elektroměry zpožďují). Světla, rekuperace, infrastruktura, ohřev akupacku a ztráty měničů nejsou měřené, ale spočítané (UhaGatePy, loads.yaml); ztráty MPPT Axpertu ve dne zatím spadají do Zbytku. Měniče jsou samostatný pohled, do součtu nepatří.",
+   "en": "The loads always add up to the measured total: Rest is the total minus all other loads (may be negative for a moment while the meters lag). Lights, recuperation, infrastructure, pack heater and inverter losses are computed, not measured (UhaGatePy, loads.yaml); the Axpert MPPT losses by day are still in Rest. The inverters are a separate view, not part of the sum."
   },
   "mon.loads.nomodel": {
    "cz": "Model spotřebičů není k dispozici (UhaGatePy bez loads.yaml).",

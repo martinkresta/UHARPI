@@ -39,6 +39,13 @@ constants:
   idle_ac3kw_w: 50
   idle_ac5kw_w: 70
   idle_victron_w: 25
+  # Axpert 8 kW, battery -> AC path only: night measurement 2026-12-04 (PV = 0, DC input by clamp vs AC meter:
+  # 0 W -> 62 W loss, 1250 -> 47, 1936 -> 59, 2960 -> 90, 3765 -> 157, 5113 -> 176). Provisional: the clamp accuracy
+  # (2-3 % at ~100 A) is of the same order as the loss; datasheet says 90-93 % and < 70 W self-consumption.
+  # Not used: the Axpert's own battery current (AXPERT_LOAD_W), it reads ~3 % low = about its own loss.
+  # The Axpert MPPT part by day (PV -> AC / battery) is NOT modelled yet: it stays in "rest".
+  axpert_idle_w: 60
+  axpert_load_k: 0.025
   fan_a: 2.38             # RECU fan, fitted to Martin's measurement at 53.1 V (tasks/lights_consumption.md)
   fan_b: 69.7
   fan_c: 2.54
@@ -126,11 +133,11 @@ loads:
     power: pack_heater_w * on(ST_AKUPACK_HEATER)
     today: integrate
 
-  - key: invloss          # Axpert: DC input - AC output (its own currents, no idle floor); the others: idle + (1/eff - 1) x AC
+  - key: invloss          # Axpert: idle + k x AC (battery -> AC, measured 2026-12-04); the others: idle + (1/eff - 1) x AC
     id: 10140
     color: "#8f3bb8"
     power: >-
-      AXPERT_LOAD_W - POW_AXPERT_W
+      axpert_idle_w * on(ST_AC_AXPERT) + axpert_load_k * POW_AXPERT_W
       + idle_ac300_w * on(ST_AC_300W) + (1 / inv_eff - 1) * POW_AC300_W
       + idle_ac3kw_w * on(ST_AC_3KW) + (1 / inv_eff - 1) * POW_AC3KW_W
       + idle_ac5kw_w * on(ST_AC_5KW) + (1 / inv_eff - 1) * POW_AC5KW_W
