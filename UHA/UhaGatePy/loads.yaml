@@ -19,6 +19,8 @@
 #   lights()  sum of all lights with power_w > 0 in uha_vars.yaml: state % / 100 x power_w / dcdc_eff
 #   fan(p)    power of one RECU fan at PWM p %: fan_a + fan_b x (p / 100) ** fan_c, 0 when p <= 0
 #   on(x)     1 when the state x is not 0 (InverterState Off = 0, bool false = 0), else 0
+#   interp(x, x1, y1, x2, y2, ...)  piecewise linear through the points (numbers, x1 < x2 < ...); below x1 it is y1,
+#             above the last point the last slope continues
 # A load whose formula uses an invalid (not fresh) variable is invalid: shown as "-", counted as 0, rest absorbs it.
 
 constants:
@@ -39,6 +41,13 @@ constants:
   idle_ac3kw_w: 50
   idle_ac5kw_w: 70
   idle_victron_w: 25
+  # Axpert 8 kW inverter (battery -> AC): night measurement 2026-12-04 (PV = 0, DC input by clamp vs AC meter:
+  # 0 W -> 62 W loss, 1250 -> 47, 1936 -> 59, 2960 -> 90, 3765 -> 157, 5113 -> 176). Provisional: the clamp accuracy
+  # (2-3 % at ~100 A) is of the same order as the loss; datasheet says 90-93 % and < 70 W self-consumption.
+  # Not used: the Axpert's own battery current (AXPERT_LOAD_W), it reads ~3 % low = about its own loss.
+  # axpert_idle_w counts only at night (AC on, PV = 0); by day the idle power is in the charger curve (invloss).
+  axpert_idle_w: 60
+  axpert_load_k: 0.025
   fan_a: 2.38             # RECU fan, fitted to Martin's measurement at 53.1 V (tasks/lights_consumption.md)
   fan_b: 69.7
   fan_c: 2.54
@@ -126,11 +135,21 @@ loads:
     power: pack_heater_w * on(ST_AKUPACK_HEATER)
     today: integrate
 
-  - key: invloss          # Axpert: DC input - AC output (its own currents, no idle floor); the others: idle + (1/eff - 1) x AC
+  # invloss, Axpert part = charger (MPPT) curve over its PV power + inverter k x AC + idle at night (AC on, no PV).
+  # Charger curve (loss in W at PV power in W), tasks/loads_axpert_loss_model.md, agreed with Martin 2026-12-08:
+  #   up to 400 W from the workshop bus balance with the AC output off (30 days of minute means 2026-11, BMS1 +
+  #   LVDC estimate + small DC loads, night offset removed): the Axpert eats all PV up to ~80 W, then 85-170 W;
+  #   above that the slope the Axpert itself reports (~4 % = ~96 % conversion), up to 385 W at 6 kW (the bus balance
+  #   gave more, 330-414 W at 2-3 kW, but with few minutes and the LVDC estimate error; thermally unlikely).
+  #   Provisional: to be checked by clamp by day. Not checked either: whether charger and inverter losses just add
+  #   up while both run.
+  # The others: idle + (1/eff - 1) x AC.
+  - key: invloss
     id: 10140
     color: "#8f3bb8"
     power: >-
-      AXPERT_LOAD_W - POW_AXPERT_W
+      interp(AXPERT_SOLAR_W, 0, 0, 20, 40, 60, 70, 100, 85, 250, 150, 400, 170, 1000, 185, 2000, 225, 3000, 265, 6000, 385)
+      + axpert_idle_w * on(ST_AC_AXPERT) * (1 - on(AXPERT_SOLAR_W)) + axpert_load_k * POW_AXPERT_W
       + idle_ac300_w * on(ST_AC_300W) + (1 / inv_eff - 1) * POW_AC300_W
       + idle_ac3kw_w * on(ST_AC_3KW) + (1 / inv_eff - 1) * POW_AC3KW_W
       + idle_ac5kw_w * on(ST_AC_5KW) + (1 / inv_eff - 1) * POW_AC5KW_W

@@ -696,7 +696,7 @@
     {
       "type": "timeseries",
       "title": "Loads power",
-      "description": "Stacked: the top is the total load (LOAD_W). The loads model of UhaGatePy (loads.yaml), same loads and colours as Loads per day and the web Loads page. Lights, Recuperation, Infrastructure, Pack heater and Inverter losses are computed, not measured. Rest = total - all loads (can be negative for a moment while the meters lag). The breakdown starts with UhaGatePy 0.6.0 (deployed 2026-11-30); older days are not recomputed.",
+      "description": "Stacked: the top is the total load (LOAD_W). The loads model of UhaGatePy (loads.yaml), same loads and colours as Loads per day and the web Loads page. Lights, Recuperation, Infrastructure, Pack heater and Inverter losses are computed, not measured (Axpert losses: a model of its PV and AC power, loads.yaml). Rest = total - all loads (can be negative for a moment while the meters lag). The breakdown starts with UhaGatePy 0.6.0 (deployed 2026-11-30); older days are not recomputed.",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "uhalog"

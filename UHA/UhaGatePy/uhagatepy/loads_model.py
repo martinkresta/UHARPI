@@ -33,7 +33,7 @@ from .vars_def import VarsFile
 FIRST_ID = 10000          # DB ids of the virtual variables start here (uha_vars.yaml ids are far below)
 MAX_STEP_S = 5.0          # integration step limit: a longer gap (gateway stalled) counts as this long
 SAVE_PERIOD_S = 60        # how often the integrated values are saved
-FUNCTIONS = {"lights": 0, "fan": 1, "on": 1}      # function name -> number of arguments
+FUNCTIONS = {"lights": 0, "fan": 1, "on": 1, "interp": -1}   # function name -> number of arguments (-1 = see _check)
 
 
 class LoadsError(Exception):
@@ -82,6 +82,9 @@ class Formula:
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
             self._check(node.operand, where)
             return
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "interp":
+            self._check_interp(node, where)
+            return
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in FUNCTIONS:
             if node.keywords or len(node.args) != FUNCTIONS[node.func.id]:
                 raise LoadsError(f"{where}: {node.func.id}() needs {FUNCTIONS[node.func.id]} argument(s)")
@@ -89,6 +92,21 @@ class Formula:
                 self._check(arg, where)
             return
         raise LoadsError(f"{where}: not allowed in a formula: '{ast.unparse(node)}'")
+
+    def _check_interp(self, node, where: str) -> None:
+        """interp(x, x1, y1, x2, y2, ...): at least 2 points, the points are numbers, x1 < x2 < ... ."""
+        args = node.args
+        if node.keywords or len(args) < 5 or len(args) % 2 == 0:
+            raise LoadsError(f"{where}: interp() needs x and at least 2 points: interp(x, x1, y1, x2, y2, ...)")
+        self._check(args[0], where)
+        try:
+            pts = [float(ast.literal_eval(a)) for a in args[1:]]
+        except (ValueError, TypeError, SyntaxError):
+            raise LoadsError(f"{where}: interp() points must be numbers")
+        xs = pts[0::2]
+        if any(b <= a for a, b in zip(xs, xs[1:])):
+            raise LoadsError(f"{where}: interp() point x values must increase")
+        node.points = list(zip(xs, pts[1::2]))
 
     def value(self, read) -> Optional[float]:
         """The result, or None when an input is invalid. read(name) = value of a variable or None."""
@@ -125,11 +143,24 @@ class Formula:
         name = node.func.id
         if name == "lights":
             return self.model.lights_w(read)
+        if name == "interp":
+            return _interp(self._eval(node.args[0], read), node.points)
         x = self._eval(node.args[0], read)
         if name == "fan":
             c = self.model.constants
             return c["fan_a"] + c["fan_b"] * (x / 100) ** c["fan_c"] if x > 0 else 0.0
         return 1.0 if x != 0 else 0.0          # on(x)
+
+
+def _interp(x: float, pts: List[Tuple[float, float]]) -> float:
+    """Piecewise linear through pts; below the first point its y, above the last point the last slope continues."""
+    if x <= pts[0][0]:
+        return pts[0][1]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        if x <= x1:
+            return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    (x0, y0), (x1, y1) = pts[-2], pts[-1]
+    return y1 + (y1 - y0) * (x - x1) / (x1 - x0)
 
 
 @dataclass
