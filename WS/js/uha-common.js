@@ -249,10 +249,12 @@
       ? `<a class="card link ${o.cls || ''}" href="${o.href}">${head}${body}</a>`
       : `<section class="card ${o.cls || ''}">${head}${body}</section>`;
   };
-  /* page title + subtitle (+ links on the right, e.g. [['uha-heat-scheme.html', U.t('mon.scheme.link')]]) */
+  /* page head: only one compact row of links (e.g. [['uha-heat-scheme.html', U.t('mon.scheme.link')]]); no title and
+     no description (tasks/monitoring_gui_compact.md: as much data as possible without scrolling). title / sub are kept
+     in the signature so the pages need no change. */
   U.pageHead = function (title, sub, links) {
     const l = (links || []).map(([href, text]) => `<a class="plink" href="${href}">${text}</a>`).join('');
-    return `<div class="phead"><div><h1 class="pagetitle">${title}</h1>${sub ? `<p class="pagesub">${sub}</p>` : ''}</div>${l ? `<div class="plinks">${l}</div>` : ''}</div>`;
+    return l ? `<nav class="plinks">${l}</nav>` : '';
   };
   U.bar = function (frac, cls) {
     if (frac === null || frac === undefined || Number.isNaN(frac)) frac = 0;
