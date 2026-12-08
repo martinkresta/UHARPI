@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>UHA</title>
-  <link rel="stylesheet" href="css/uha.css?v=20261130d">
+  <link rel="stylesheet" href="css/uha.css?v=20261208a">
 </head>
 <body>
-<script src="js/uha-common.js?v=20261130d"></script>
+<script src="js/uha-common.js?v=20261208a"></script>
 <script>
 const ERRORS = ['UnknownIds', 'WrongProducer', 'ChecksumErrors', 'LengthErrors', 'DiscardedBytes', 'TxErrors', 'WriteErrors', 'EventLogErrors'];
 
@@ -40,7 +40,7 @@ UHA.start(U => {
     (names || []).length ? 'old' : '');
   const col = k => U.t('mon.status.col.' + k);
 
-  return U.pageHead(U.t('mon.status.title'), `UhaGatePy ${s.Version || ''} · ${U.t('mon.status.uptime', { x: U.fmtDuration(s.UptimeS) })}`) +
+  return `<p class="pmeta">UhaGatePy ${U.esc(s.Version || '')} · ${U.t('mon.status.uptime', { x: U.fmtDuration(s.UptimeS) })}</p>` +
     `<div class="grid wide">` +
     U.card(U.t('mon.status.serial'),
       U.rowText(U.t('mon.status.state'), `<span class="tag ${up ? 'ok' : 'bad'}">${up ? U.t('mon.status.up') : U.t('mon.status.down')}</span>`) +

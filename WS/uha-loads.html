@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>UHA</title>
-  <link rel="stylesheet" href="css/uha.css?v=20261130d">
+  <link rel="stylesheet" href="css/uha.css?v=20261208a">
 </head>
 <body>
-<script src="js/uha-common.js?v=20261130d"></script>
+<script src="js/uha-common.js?v=20261208a"></script>
 <script>
 // Loads: the loads model of UhaGatePy (uha2.json "Loads", list + formulas in UHA/UhaGatePy/loads.yaml). The web only
 // shows it: one list, the same as in Grafana; the sum of the loads = the measured total (row "Rest" closes it).
@@ -67,8 +67,8 @@ UHA.start(U => {
   return U.pageHead(U.t('mon.loads.title'), U.t('mon.loads.sub')) +
     U.card(U.t('mon.loads.loads'), loads + `<p class="note">${U.t('mon.loads.modelnote')}</p>`, { cls: 'load' }) +
     `<div class="grid wide">` +
-    U.card(U.t('mon.energy.axpert'), axpert, { cls: 'load' }) +
     U.card(U.t('mon.loads.inverters'), inv, { cls: 'load', ctrl: 'inverter' }) +
+    U.card(U.t('mon.energy.axpert'), axpert, { cls: 'load' }) +           // Axpert last (tasks/monitoring_gui_compact.md)
     `</div><p class="note">${U.t('mon.loads.note')} ${U.t('mon.loads.victronnote')} <a href="uha-detail.html#loads">${U.t('mon.loads.more')}</a></p>`;
 });
 </script>

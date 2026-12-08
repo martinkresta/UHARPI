@@ -158,8 +158,8 @@
    "en": "Energy flow overview – house and workshop"
   },
   "mon.scheme.energy_note": {
-   "cz": "Pohyblivé čárky ukazují směr toku (od 20 W), rychlost roste s výkonem. Spotřeba = místní FV − nabíjení úložiště ∓ propoj LVDC. Propoj LVDC je odhad (≈) z rozdílu napětí obou úložišť. Šedé = neplatná nebo stará data.",
-   "en": "Moving dashes show the flow direction (from 20 W), faster with more power. Load = local PV − storage charging ∓ LVDC link. The LVDC link is an estimate (≈) from the voltage difference of the two storages. Grey = invalid or old data."
+   "cz": "Pohyblivé čárky ukazují směr toku (od 20 W), rychlost roste s výkonem. Spotřeba = místní FV − nabíjení úložiště ∓ propoj LVDC. Propoj LVDC je odhad (≈) z rozdílu napětí obou úložišť. Šedé = neplatná nebo stará data. Spotřeba dnes je místní bilance uzlu, bez korekce o propoj LVDC.",
+   "en": "Moving dashes show the flow direction (from 20 W), faster with more power. Load = local PV − storage charging ∓ LVDC link. The LVDC link is an estimate (≈) from the voltage difference of the two storages. Grey = invalid or old data. Consumption today is the local balance of the node, not corrected for the LVDC link."
   },
   "mon.scheme.area_house": {
    "cz": "Dům",
@@ -576,6 +576,18 @@
   "mon.loads.nomodel": {
    "cz": "Model spotřebičů není k dispozici (UhaGatePy bez loads.yaml).",
    "en": "The loads model is not available (UhaGatePy without loads.yaml)."
+  },
+  "mon.scheme.box_pv": {
+   "cz": "Výroba",
+   "en": "Production"
+  },
+  "mon.scheme.box_strg": {
+   "cz": "Úložiště",
+   "en": "Storage"
+  },
+  "mon.scheme.box_load": {
+   "cz": "Spotřeba",
+   "en": "Consumption"
   }
  }
 }

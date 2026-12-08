@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>UHA</title>
-  <link rel="stylesheet" href="css/uha.css?v=20261130d">
+  <link rel="stylesheet" href="css/uha.css?v=20261208a">
 </head>
 <body>
-<script src="js/uha-common.js?v=20261130d"></script>
+<script src="js/uha-common.js?v=20261208a"></script>
 <script>
 // Energy scheme, high level (ENERGY_TOPOLOGY.md): 6 modules in 2 columns, house left, workshop right.
 //   PV -> storage, storage <-> storage (LVDC link, estimate), storage -> load.
@@ -24,8 +24,11 @@ const FLOW = {
 const VIEW = { w: 440, h: 560 };
 const COL = [{ x: 10, side: 1 }, { x: 260, side: 2 }];   // module x per column (w = MOD_W); side = STRG / LPV index
 const MOD_W = 170;
-const ROW = { pv: 50, strg: 230, load: 430 };             // module y per row
-const H = { pv: 120, strg: 140, load: 110 };              // module heights
+const ROW = { pv: 50, strg: 220, load: 420 };             // module y per row
+const H = { pv: 120, strg: 140, load: 120 };              // module heights
+// text lines in a module, relative to its top: title, big value, small line (tasks/monitoring_gui_compact.md: smaller
+// font, no text may leave its box in either language; fit() squeezes a text that would still be too wide)
+const LINE = { title: 28, big: 70, small: 100 };
 const PHASE = {};                                        // dash offset per link id (animation state)
 const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -53,10 +56,12 @@ UHA.start(U => {
     return `<a class="blink" href="${href}"><g>` +
       `<rect class="blk" x="${x}" y="${y}" width="${MOD_W}" height="${h}" rx="12"/>` +
       `<rect class="stripe ${cls}" x="${x}" y="${y}" width="${MOD_W}" height="6" rx="2"/>` +
-      `<text class="title" x="${x + 12}" y="${y + 33}"${fit(title + ' ›', 11.6, MOD_W - 24)}>${esc(title)} ›</text>${body}</g></a>`;
+      `<text class="title" x="${x + 12}" y="${y + LINE.title}"${fit(title + ' ›', 9.6, MOD_W - 24)}>${esc(title)} ›</text>${body}</g></a>`;
   }
   const big = (x, y, text, cls) => `<text class="big2 ${cls || ''}" x="${x}" y="${y}">${text}</text>`;
-  const small = (x, y, text, cls) => `<text class="rl ${cls || ''}" x="${x}" y="${y}">${text}</text>`;
+  // small line; plain = the text without markup, for the width estimate
+  const small = (x, y, text, cls, plain) => `<text class="rl ${cls || ''}" x="${x}" y="${y}"${fit(plain || text, 8.4, MOD_W - 24)}>${text}</text>`;
+  const plainVal = name => { const p = U.parts(name); return p ? p.text : '–'; };
   const val = (name, o) => { const p = U.parts(name, o); return p ? `${p.num}<tspan class="u"> ${p.unit}</tspan>` : '–'; };
   const watts = x => (x === null ? '–' : `${U.fmtNum(x, 0)}<tspan class="u"> W</tspan>`);
 
@@ -82,22 +87,25 @@ UHA.start(U => {
     const cx = x + 12, mx = x + MOD_W / 2;
     // PV
     const pvW = side === 1 ? 'MPPT_SOLAR_POWER_W' : 'AXPERT_SOLAR_W', pvT = side === 1 ? 'MPPT_YIELD_TODAY_WH' : 'LPV2_PROD_WH';
-    mods += module({ x, y: ROW.pv, h: H.pv, cls: 'solar', href: 'uha-solar.html', title: U.t(side === 1 ? 'mon.scheme.pv_house' : 'mon.scheme.pv_ws'),
-      body: big(cx, ROW.pv + 78, val(pvW), U.ageClass(pvW)) + small(cx, ROW.pv + 106, `${U.t('mon.home.today')} ${val(pvT)}`, U.ageClass(pvT)) });
+    mods += module({ x, y: ROW.pv, h: H.pv, cls: 'solar', href: 'uha-solar.html', title: U.t('mon.scheme.box_pv'),
+      body: big(cx, ROW.pv + LINE.big, val(pvW), U.ageClass(pvW)) +
+        small(cx, ROW.pv + LINE.small, `${U.t('mon.home.today')} ${val(pvT)}`, U.ageClass(pvT), `${U.t('mon.home.today')} ${plainVal(pvT)}`) });
     // storage: SOC big + bar, charging / discharging power
     const soc = `STRG${side}_SOC`, sp = `STRG${side}_POWER_W`, spw = U.num(sp), socv = U.num(soc);
     const state = spw === null ? '–' : spw > FLOW.MIN_W ? U.t('mon.home.charging', { x: U.format(spw, 'W', 0) })
       : spw < -FLOW.MIN_W ? U.t('mon.home.discharging', { x: U.format(-spw, 'W', 0) }) : U.t('mon.home.idle');
-    const bw = MOD_W - 112, fill = bw * Math.max(0, Math.min(100, socv || 0)) / 100;
-    mods += module({ x, y: ROW.strg, h: H.strg, cls: 'bat', href: 'uha-storage.html', title: U.vshort(`STRG${side}_SOC`),
-      body: big(cx, ROW.strg + 82, val(soc, { d: 0 }), U.ageClass(soc)) +
-        `<rect class="socbg" x="${cx + 88}" y="${ROW.strg + 60}" width="${bw}" height="22" rx="5"/>` +
-        `<rect class="socfill ${U.socClass(socv)}" x="${cx + 88}" y="${ROW.strg + 60}" width="${fill.toFixed(1)}" height="22" rx="5"/>` +
-        small(cx, ROW.strg + 120, esc(state), U.ageClass(sp)) });
-    // load (link-corrected, power only: today's LLOADx_CONS_WH are not corrected for the link)
-    const lw = load(U, side);
-    mods += module({ x, y: ROW.load, h: H.load, cls: 'load', href: 'uha-loads.html', title: U.t(side === 1 ? 'mon.scheme.load_house' : 'mon.scheme.load_ws'),
-      body: big(cx, ROW.load + 80, watts(lw), lw === null ? 'bad' : U.calcClass([`LPV${side}_POWER_W`, sp, ...U.LVDC_NAMES])) });
+    const bw = MOD_W - 120, fill = bw * Math.max(0, Math.min(100, socv || 0)) / 100;
+    mods += module({ x, y: ROW.strg, h: H.strg, cls: 'bat', href: 'uha-storage.html', title: U.t('mon.scheme.box_strg'),
+      body: big(cx, ROW.strg + LINE.big + 10, val(soc, { d: 0 }), U.ageClass(soc)) +
+        `<rect class="socbg" x="${cx + 96}" y="${ROW.strg + 55}" width="${bw}" height="20" rx="5"/>` +
+        `<rect class="socfill ${U.socClass(socv)}" x="${cx + 96}" y="${ROW.strg + 55}" width="${fill.toFixed(1)}" height="20" rx="5"/>` +
+        small(cx, ROW.strg + LINE.small + 20, esc(state), U.ageClass(sp), state) });
+    // load: power link-corrected; today = LLOADx_CONS_WH as the nodes compute it (local balance, NOT corrected for the
+    // LVDC link: over the day it may differ by the energy that flowed through the link; Martin's decision 2026-12-08)
+    const lw = load(U, side), lt = `LLOAD${side}_CONS_WH`;
+    mods += module({ x, y: ROW.load, h: H.load, cls: 'load', href: 'uha-loads.html', title: U.t('mon.scheme.box_load'),
+      body: big(cx, ROW.load + LINE.big, watts(lw), lw === null ? 'bad' : U.calcClass([`LPV${side}_POWER_W`, sp, ...U.LVDC_NAMES])) +
+        small(cx, ROW.load + LINE.small, `${U.t('mon.home.today')} ${val(lt)}`, U.ageClass(lt), `${U.t('mon.home.today')} ${plainVal(lt)}`) });
     // flows PV -> storage (when producing), storage -> load (when consuming)
     const pv = U.num(pvW);
     flows += flow(`pv${side}`, [mx, ROW.pv + H.pv], [mx, ROW.strg], pv === null ? null : Math.max(0, pv), 'solar');
