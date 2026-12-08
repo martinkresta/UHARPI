@@ -415,8 +415,8 @@ def energy_dashboard():
                         colors=LOAD_COLORS,
                         desc="Stacked: the top is the total load (LOAD_W). The loads model of UhaGatePy (loads.yaml), "
                              "same loads and colours as Loads per day and the web Loads page. Lights, Recuperation, Infrastructure, "
-                             "Pack heater and Inverter losses are computed, not measured (Axpert losses: battery -> AC path only, its MPPT "
-                             "losses by day are still in Rest). Rest = total - all loads "
+                             "Pack heater and Inverter losses are computed, not measured (Axpert losses: a model of its PV "
+                             "and AC power, loads.yaml). Rest = total - all loads "
                              "(can be negative for a moment while the meters lag). " + LOADS_SINCE)
     return dashboard("uha-energy", "UHA Energy", [
         panel("Power", avg_sql([("Solar", "SOLAR_POWER_W"), ("Battery", "BAT_POWER_W"), ("Load", "LOAD_W")]),

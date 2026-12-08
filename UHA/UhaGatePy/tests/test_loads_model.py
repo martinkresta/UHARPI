@@ -111,6 +111,13 @@ class LoadsModelTest(unittest.TestCase):
         self.assertEqual([x["key"] for x in m.as_json()["items"]], ["a", "amb", "lights", "fan", "it", "inv", "rest"])
         self.assertEqual(items["a"]["color"], "#111111")
 
+    def test_interp(self):
+        m = self._model()
+        f = loads_model.Formula("interp(POW_A_W, 0, 0, 20, 40, 100, 80)", m, "test")
+        for x, want in [(-5, 0), (0, 0), (10, 20), (20, 40), (60, 60), (100, 80), (200, 130)]:   # above: last slope
+            self.assertAlmostEqual(f.value(lambda n: x), want)
+        self.assertIsNone(f.value(lambda n: None))                              # invalid input -> invalid
+
     def test_inverter_off_and_fan_stopped(self):
         self.values.update(ST_INV=0, FAN_PCT=0.0)
         m = self._model()
@@ -182,6 +189,9 @@ class LoadsModelTest(unittest.TestCase):
             LOADS.replace("power: it_w,", "power: it_w +,"),                                  # syntax
             LOADS.replace("power: it_w,", "power: __import__(1),"),                           # not allowed
             LOADS.replace("power: it_w,", "power: fan(),"),                                   # wrong arguments
+            LOADS.replace("power: it_w,", "power: interp(POW_A_W, 0, 0),"),                   # one point only
+            LOADS.replace("power: it_w,", "power: interp(POW_A_W, 0, 0, 0, 5),"),              # x not increasing
+            LOADS.replace("power: it_w,", "power: interp(POW_A_W, 0, 0, it_w, 5),"),           # point not a number
             LOADS.replace("id: 10020", "id: 10011"),                                          # id clash (10010 + 1)
             LOADS.replace("id: 10020", "id: 20"),                                             # below 10000
             LOADS.replace("key: amb", "key: a"),                                              # key twice

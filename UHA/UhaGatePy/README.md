@@ -405,7 +405,7 @@ changed within 1 s (`events`), no drops.
   Statistics). `loads.yaml` (deployed next to the code) is the only place for the list, the formulas and the constants
   (DC/DC and inverter efficiency, IT 30 W, pack heater 15 W, inverter idle powers, RECU fan curve). Restart to reload.
 - Every second: power of each load from the newest values (formula: + - * / **, constants, YAML variable names,
-  `lights()`, `fan(p)`, `on(x)`); today's energy from the node day counters or integrated here (`integrate`, reset at
+  `lights()`, `fan(p)`, `on(x)`, `interp(x, x1, y1, ...)`); today's energy from the node day counters or integrated here (`integrate`, reset at
   local midnight, saved every minute to `loads_state.json` and continued after a restart on the same day). The last
   load `rest` = `LOAD_W` / `CONS_TODAY_WH` - all others, so the sum always equals the measured total. An invalid input
   makes its load null (counted 0, rest absorbs it); no clamping.
