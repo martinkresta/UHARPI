@@ -203,6 +203,13 @@ ELECON re-sends stale values of a dead node as fresh.
 (`db_log.py`, writer thread) at `/var/lib/uhalog/uha_log.db` for the variables with `log_s` / `agg` in the YAML;
 config `log-db`, `log-raw-days`, `log-max-mb`, `log-min-free-mb`. Grafana 13 (`https://uha.mkresta.cz/grafana/`)
 reads it; config and dashboards in `UHA/Grafana/` (`make_dashboards.py`, `deploy_grafana.sh`, README).
+Since 2026-12-11 `/var/lib/uhalog` is its own SD partition `mmcblk0p3` (16 GB, fstab `nofail`, immutable folder under the
+mount point), `log-raw-days = 365`, `log-max-mb = 13000`. Backup of the DB before the move on the NAS (`rpi4nas`):
+`/srv/dev-disk-by-uuid-ab4b…/martin/uha-backup/db/`. Sizes / forecast: `tasks/reports/db_size_report.md`.
+**0.7.0 (2026-12-11):** raw rows committed every 10 min (`log-commit-s`, SD card wear), clean-up vacuum fixed,
+`uha_status.json` key `Db` + section "Databáze" on `WS/uha-status.html`, nightly `uha-dbcheck.timer` (`db_check.py`,
+quick_check + table sizes -> `/var/lib/uhalog/db_check.json`); backup status read from `/var/lib/uhalog/backup_status.json`
+(format in the UhaGatePy README, written by `uha_backup.py`).
 
 **0.6.0 (2026-11-30): loads model** (`loads_model.py`, list + formulas + constants in `UHA/UhaGatePy/loads.yaml`): one list of
 loads (power + today's energy, last row "rest" = `LOAD_W` / `CONS_TODAY_WH` - all others) in `uha2.json` `Loads` and in the
@@ -213,6 +220,14 @@ Known label mismatch: the gateway's old table (`UHA.h`) calls id 49 `VAR_MPPT_EN
 `VAR_MPPT_TEMP_C` (a temperature). The `uha.json` key keeps the old name for compatibility.
 
 ---
+
+## Backup (2026-12-11, `UHA/backup/`)
+
+Nightly restic backup of the Pi (log DB consistent via read lock on an empty WAL, Grafana DB, configuration) to the NAS
+`rpi4nas`: `uha-backup.timer` 02:30 on the Pi -> `restic-rest-server` on the NAS (`:8000`, TLS, login, **append-only**:
+the Pi cannot delete backups). Thinning out + check only on the NAS (`uha-restic-prune.timer`, Sunday 05:15).
+Status in `/var/lib/uhalog/backup_status.json` -> section "Databáze" of `uha-status.html`. Passwords and restore:
+`UHA/backup/README.md` (the repository password must also be kept outside Pi and NAS).
 
 ## Pi hardening (2026-11-17, `UHA/hardening/`)
 

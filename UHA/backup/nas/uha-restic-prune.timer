@@ -1,0 +1,10 @@
+[Unit]
+Description=UHA backups: weekly forget / prune / check
+
+[Timer]
+# Sunday morning, long after the Pi's nightly backup (02:30)
+OnCalendar=Sun *-*-* 05:15:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=UHA backup: nightly restic backup to the NAS
+
+[Timer]
+# before the DB check (03:40); a missed night (Pi off) is made up after the next start
+OnCalendar=*-*-* 02:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

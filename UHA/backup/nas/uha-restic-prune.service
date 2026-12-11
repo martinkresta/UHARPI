@@ -1,0 +1,10 @@
+[Unit]
+Description=UHA backups: forget / prune / check of the restic repository of the Pi (uharpi)
+
+[Service]
+Type=oneshot
+User=restic-rest-server
+Group=restic-rest-server
+ExecStart=/usr/local/sbin/uha-restic-prune.sh uharpi
+Nice=10
+IOSchedulingClass=idle

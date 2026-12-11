@@ -1,0 +1,14 @@
+[Unit]
+Description=UHA backup: restic to the NAS (log DB, Grafana DB, configuration)
+After=network-online.target var-lib-uhalog.mount
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/sbin/uha_backup.py
+# low priority: the gateway and Grafana keep running normally
+Nice=19
+IOSchedulingClass=idle
+# never squeeze the gateway out of the Pi's 1 GB RAM
+MemoryMax=450M
+TimeoutStartSec=6h

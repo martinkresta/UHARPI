@@ -1,0 +1,13 @@
+[Unit]
+Description=UHA log database: nightly integrity check and table sizes (read-only)
+# the DB partition (mmcblk0p3); without it the check only records the error
+After=var-lib-uhalog.mount
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/pi/UhaGatePy
+ExecStart=/usr/bin/python3 -m uhagatepy.db_check --db /var/lib/uhalog/uha_log.db
+# low priority: never slows down the gateway or Grafana
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=3h
