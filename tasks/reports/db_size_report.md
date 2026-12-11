@@ -161,3 +161,22 @@ Side notes: journald writes ~0.76 GB/day (check `Storage=` / log volume later); 
 | B6 | `WS/uha-status.html`: section "Databáze" (Czech, same style), `?v=` bump | planned |
 | B7 | Tests pass (`deploy.sh`), `VERSION` bump to 0.7.0, deploy with Martin's OK for the restart, check the section live | planned |
 | — | 10-min commit interval against the SD card writes (section 7) | **proposal only, separate decision** |
+
+## Decision and change 2026-12-11 (after the report)
+
+Martin wants 10+ years of `agg_15min` and up to 1 year of raw; no USB flash drive and no SSD for now.
+
+- Backup of the DB before the change: `rpi4nas:/srv/dev-disk-by-uuid-ab4b458d-9bc7-421a-a4fa-ff9b98540997/martin/uha-backup/db/uha_log-2026-12-11.db.gz`
+  (consistent online backup, `quick_check` ok, SHA-256 of the unpacked file checked on the NAS).
+- New partition `mmcblk0p3` in the unused 16.3 GB of the card (ext4, label `uhalog`, `-m 1`, 15 GiB), mounted on
+  `/var/lib/uhalog` (fstab `nofail`, `x-systemd.device-timeout=30s`). Partition table before the change:
+  `/home/pi/mmcblk0-parttable-2026-12-11.sfdisk`. The empty folder under the mount point is immutable (`chattr +i`).
+  Drop-in `uhagatepy.service.d/uhalog-mount.conf`: `After=var-lib-uhalog.mount`.
+- Config: `log-raw-days = 365`, `log-max-mb = 13000` (repo `uhagatepy.conf` too, `deploy.sh` copies it).
+- Gateway + Grafana stopped for 109 s for the copy (checked by SHA-256). The old folder is still at
+  `/var/lib/uhalog.old-sd` (515 MB on the root partition): delete after a few days of normal running.
+- Not tested: a reboot (no reboot by the rules). The fstab line was checked by `mount` after `daemon-reload`.
+
+Forecast with 365 raw days (211 variables): raw window ~7.7 GB (reached 2027-12), + `agg_15min` 0.16 GB/year
+→ ~9.3 GB after 10 years, ~11.5 GB with 50 more variables. The 13 000 MB limit leaves 1 GB+ free on the partition.
+The size guard checks the free space of the partition the DB is on, so `log-min-free-mb` now protects `p3`, no longer the root.

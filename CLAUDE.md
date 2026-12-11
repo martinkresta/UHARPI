@@ -203,6 +203,9 @@ ELECON re-sends stale values of a dead node as fresh.
 (`db_log.py`, writer thread) at `/var/lib/uhalog/uha_log.db` for the variables with `log_s` / `agg` in the YAML;
 config `log-db`, `log-raw-days`, `log-max-mb`, `log-min-free-mb`. Grafana 13 (`https://uha.mkresta.cz/grafana/`)
 reads it; config and dashboards in `UHA/Grafana/` (`make_dashboards.py`, `deploy_grafana.sh`, README).
+Since 2026-12-11 `/var/lib/uhalog` is its own SD partition `mmcblk0p3` (16 GB, fstab `nofail`, immutable folder under the
+mount point), `log-raw-days = 365`, `log-max-mb = 13000`. Backup of the DB before the move on the NAS (`rpi4nas`):
+`/srv/dev-disk-by-uuid-ab4b…/martin/uha-backup/db/`. Sizes / forecast: `tasks/reports/db_size_report.md`.
 
 **0.6.0 (2026-11-30): loads model** (`loads_model.py`, list + formulas + constants in `UHA/UhaGatePy/loads.yaml`): one list of
 loads (power + today's energy, last row "rest" = `LOAD_W` / `CONS_TODAY_WH` - all others) in `uha2.json` `Loads` and in the

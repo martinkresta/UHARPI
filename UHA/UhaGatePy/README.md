@@ -306,7 +306,13 @@ deletes old raw rows once a day (5 min after the start, then every 24 h; per var
 (`log-min-free-mb`): over the limit -> the batch is skipped, warning once an hour, resumes by itself. Every exception
 in the logger is caught and logged (the same error at most every 10 min); it cannot stop the gateway.
 
-**Config:** `log-db` (empty = off), `log-raw-days = 30` (60 on an SSD), `log-max-mb = 2048`, `log-min-free-mb = 1024`.
+**Config:** `log-db` (empty = off), `log-raw-days = 365`, `log-max-mb = 13000`, `log-min-free-mb = 1024` (since 2026-12-11; before 30 / 2048).
+
+**Storage (since 2026-12-11):** `/var/lib/uhalog` is its own partition `mmcblk0p3` (ext4, label `uhalog`, 16 GB, the formerly
+unused rest of the 32 GB card), `/etc/fstab` with `nofail`. The empty folder under the mount point is immutable (`chattr +i`):
+if the partition is not mounted, the logger cannot create a new DB on the root partition and keeps retrying, the gateway
+runs on. Drop-in `/etc/systemd/system/uhagatepy.service.d/uhalog-mount.conf` (`After=var-lib-uhalog.mount`).
+Sizes and forecast: `tasks/reports/db_size_report.md`.
 
 **How to check:** journal `DB log: ...` lines: start (`opened ...`, `clock is NTP synchronized`, `collecting`), every
 10 min `DB log: last 600 s: N rows (M NULL) in K batches, A agg rows, slowest write T ms; skipped, dropped, errors;
