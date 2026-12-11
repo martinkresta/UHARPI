@@ -83,3 +83,53 @@ class ConfigTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DbVarsHistoryTest(unittest.TestCase):
+    """db_log: a variable removed from the YAML keeps its vars row (history stays findable by name)."""
+
+    def open_with(self, path, variables):
+        from uhagatepy import vars_def
+        from uhagatepy.db_log import DbLog
+        db = DbLog(config.Config(log_db=path), vars_def.VarsFile(1, "x", {}, {}, {}, {}), variables)
+        self.assertTrue(db._writer._open())
+        rows = {r[0]: r[1:] for r in db._writer.con.execute("SELECT id, name, log_s, removed_unix FROM vars")}
+        version = db._writer.con.execute("PRAGMA user_version").fetchone()[0]
+        db._writer.con.close()
+        return rows, version
+
+    def test_removed_variable_is_kept_and_renamed_on_a_name_clash(self):
+        from uhagatepy.loads_model import DbVar
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "t.db")
+            rows, version = self.open_with(path, [DbVar(1, "A", "W", 10, "avg"), DbVar(2, "B", "W", 60, "avg")])
+            self.assertEqual(version, 1)
+            self.assertEqual(rows[2], ("B", 60, None))
+            # B (id 2) removed, a new id 3 takes the name B, A changes its period
+            rows, _ = self.open_with(path, [DbVar(1, "A", "W", 60, "avg"), DbVar(3, "B", "W", 10, "avg")])
+            self.assertEqual(rows[1], ("A", 60, None))
+            self.assertEqual(rows[3], ("B", 10, None))
+            self.assertEqual(rows[2][:2], ("B#2", None))
+            self.assertIsNotNone(rows[2][2])
+            gone = rows[2][2]
+            # next start: still kept, removal time unchanged; back in the YAML = active again
+            rows, _ = self.open_with(path, [DbVar(1, "A", "W", 60, "avg"), DbVar(3, "B", "W", 10, "avg")])
+            self.assertEqual(rows[2], ("B#2", None, gone))
+            rows, _ = self.open_with(path, [DbVar(1, "A", "W", 60, "avg"), DbVar(2, "B_OLD", "W", 60, "avg")])
+            self.assertEqual(rows[2], ("B_OLD", 60, None))
+            self.assertEqual(rows[3][1:], (None, rows[3][2]))
+
+    def test_old_file_without_the_column_is_migrated(self):
+        import sqlite3
+        from uhagatepy.loads_model import DbVar
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "t.db")
+            con = sqlite3.connect(path)
+            con.execute("CREATE TABLE vars (id INTEGER PRIMARY KEY, name TEXT, unit TEXT, log_s INTEGER, agg TEXT)")
+            con.execute("INSERT INTO vars VALUES (5, 'OLD', 'W', 10, 'avg')")
+            con.commit()
+            con.close()
+            rows, version = self.open_with(path, [DbVar(1, "A", "W", 10, "avg")])
+            self.assertEqual(version, 1)
+            self.assertEqual(rows[5][:2], ("OLD", None))
+            self.assertEqual(rows[1], ("A", 10, None))

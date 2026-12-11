@@ -32,7 +32,9 @@ Nothing here may stop the gateway: every exception is caught and logged (rate-li
 be opened the gateway runs without logging (the writer retries every minute).
 
 Tables (time = UTC unix seconds, ts = start of the interval, a multiple of its length):
-  vars           id, name, unit, log_s, agg - all YAML variables, refreshed at every start (log_s NULL = not logged)
+  vars           id, name, unit, log_s, agg, removed_unix - all YAML variables, refreshed at every start (log_s NULL =
+                 not logged); a variable removed from the YAML keeps its row (removed_unix = since when), see
+                 _sync_vars(). PRAGMA user_version = schema version, _migrate().
   raw            var_id, ts, value - one row per variable and log_s interval, kept log-raw-days
   agg_15min      var_id, ts, value - AVG (avg) or SUM (delta) of raw over 15 min, kept forever
   counter_state  var_id, ts, value - last counter value of each delta variable, so a restart continues the deltas
@@ -68,7 +70,8 @@ RANGE_S = 3600               # refresh the oldest / newest rows per table
 MAX_PENDING_COMMANDS = 1000  # commands kept in memory while the DB is not ready
 
 SCHEMA = """
-CREATE TABLE IF NOT EXISTS vars (id INTEGER PRIMARY KEY, name TEXT, unit TEXT, log_s INTEGER, agg TEXT);
+CREATE TABLE IF NOT EXISTS vars (id INTEGER PRIMARY KEY, name TEXT, unit TEXT, log_s INTEGER, agg TEXT,
+                                 removed_unix INTEGER);
 CREATE TABLE IF NOT EXISTS raw (var_id INTEGER, ts INTEGER, value REAL, PRIMARY KEY (var_id, ts)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS agg_15min (var_id INTEGER, ts INTEGER, value REAL, PRIMARY KEY (var_id, ts)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS counter_state (var_id INTEGER PRIMARY KEY, ts INTEGER, value REAL);
@@ -496,13 +499,8 @@ class _Writer(threading.Thread):
             mode = con.execute("PRAGMA journal_mode = WAL").fetchone()[0]
             con.execute("PRAGMA synchronous = NORMAL")              # safe with WAL, fewer writes to the SD card
             con.executescript(SCHEMA)
-            con.execute("BEGIN")
-            con.execute("DELETE FROM vars")
-            con.executemany("INSERT INTO vars (id, name, unit, log_s, agg) VALUES (?, ?, ?, ?, ?)",
-                            [(d.id, d.name, d.unit, d.log_s or None,
-                              d.agg if d.log_s or d.agg == "event" else None)
-                             for d in sorted(list(self.defs.by_id.values()) + self.owner.extra, key=lambda d: d.id)])
-            con.execute("COMMIT")
+            _migrate(con)
+            self._sync_vars(con)
             self._agg_next = self._last_agg_end(con)
             auto_vacuum = con.execute("PRAGMA auto_vacuum").fetchone()[0]
         except (sqlite3.Error, OSError) as e:
@@ -519,6 +517,38 @@ class _Writer(threading.Thread):
         if auto_vacuum != 2:
             log.warning("DB log: auto_vacuum is not incremental, the file will not shrink after the clean-up")
         return True
+
+    def _sync_vars(self, con: sqlite3.Connection) -> None:
+        """Bring `vars` up to date with the YAML (+ the virtual variables) without losing any history.
+
+        A variable that is no longer defined keeps its row (log_s NULL = not logged any more, removed_unix = since
+        when), so Grafana still finds its history by name and the daily clean-up still trims its raw rows.
+        If a defined variable takes the name of a removed one, the removed row is renamed to NAME#id, so the two
+        series are never mixed under one name (same meaning = keep the id; new meaning = new id)."""
+        now = int(time.time())
+        defined = sorted(list(self.defs.by_id.values()) + self.owner.extra, key=lambda d: d.id)
+        names = {d.name for d in defined}
+        ids = {d.id for d in defined}
+        con.execute("BEGIN")
+        removed = []
+        for var_id, name, gone in con.execute("SELECT id, name, removed_unix FROM vars").fetchall():
+            if var_id in ids:
+                continue
+            new_name = f"{name}#{var_id}" if name in names else name
+            con.execute("UPDATE vars SET name = ?, log_s = NULL, removed_unix = ? WHERE id = ?",
+                        (new_name, gone or now, var_id))
+            if gone is None or new_name != name:
+                removed.append(f"{name} (id {var_id})" + (f" renamed to {new_name}" if new_name != name else ""))
+        con.executemany(
+            "INSERT INTO vars (id, name, unit, log_s, agg, removed_unix) VALUES (?, ?, ?, ?, ?, NULL) "
+            "ON CONFLICT (id) DO UPDATE SET name = excluded.name, unit = excluded.unit, log_s = excluded.log_s, "
+            "agg = excluded.agg, removed_unix = NULL",
+            [(d.id, d.name, d.unit, d.log_s or None, d.agg if d.log_s or d.agg == "event" else None)
+             for d in defined])
+        con.execute("COMMIT")
+        if removed:
+            log.warning("DB log: %d variable(s) no longer in the YAML, history kept: %s", len(removed),
+                        ", ".join(removed))
 
     def _last_agg_end(self, con: sqlite3.Connection) -> Optional[int]:
         """End of the newest agg_15min window (one index lookup per variable, no full scan)."""
@@ -740,6 +770,18 @@ class _Writer(threading.Thread):
             events_total, s.max_write_ms, delta["skipped_batches"], delta["dropped_batches"], delta["write_errors"],
             self.db_bytes / 1e6, wal / 1e6, self.free_bytes / 1e6)
         s.max_write_ms = 0.0
+
+
+def _migrate(con: sqlite3.Connection) -> None:
+    """Schema changes of existing files; PRAGMA user_version = schema version (0 = before 0.7.1).
+    Only additive changes (a new column / table is instant in SQLite; rewriting raw would take hours)."""
+    version = con.execute("PRAGMA user_version").fetchone()[0]
+    if version < 1:
+        columns = [row[1] for row in con.execute("PRAGMA table_info(vars)")]
+        if "removed_unix" not in columns:
+            con.execute("ALTER TABLE vars ADD COLUMN removed_unix INTEGER")   # NULL = defined in the YAML
+        con.execute("PRAGMA user_version = 1")
+        log.info("DB log: schema version 1 (vars.removed_unix)")
 
 
 def _read_small(path: str) -> Tuple[Optional[dict], Optional[str]]:

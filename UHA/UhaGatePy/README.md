@@ -450,5 +450,15 @@ Report with the measurements: `tasks/reports/db_size_report.md`.
   nastavená"; the page warns when the last OK backup is older than 2 days.
 - Web: section "Databáze" at the end of `WS/uha-status.html` (texts `mon.db.*` in `WS/i18n/texts_pending.json`).
 
+### Removed variables keep their history (0.7.1, 2026-12-11)
+- Before: every start replaced `vars` with the YAML, so a variable removed from the YAML lost its name (Grafana could not
+  find its history) and its raw rows were never cleaned up. Now `_sync_vars()` upserts the YAML variables and keeps the
+  others: `log_s` NULL, new column `removed_unix` (since when). Journal: `DB log: N variable(s) no longer in the YAML`.
+- A defined variable that takes the name of a removed one: the removed row becomes `NAME#id` (two meanings are never
+  mixed under one name). Same meaning = keep the id; new meaning (other unit / scale) = new id; never reuse an id.
+- Schema version in `PRAGMA user_version` (`_migrate()`, 1 = `vars.removed_unix`); only additive changes.
+- How to change logging later (new variables, other `log_s`, finer aggregation tiers): `tasks/reports/db_size_report.md`
+  is the size reference; a finer tier (e.g. `agg_5min`) is a new table, back-filled from raw (kept 365 days).
+
 ### Still to do
 1. Watch the 10-minute summaries in the journal for `OFFSET` (a warning is logged) for a few days.
