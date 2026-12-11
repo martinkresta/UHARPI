@@ -111,10 +111,14 @@ def run_check(db: str) -> dict:
         result = [row[0] for row in con.execute("PRAGMA quick_check(20)")]
         tables = {}
         try:                                                # dbstat is missing in some SQLite builds
-            rows = con.execute("SELECT name, SUM(pgsize), SUM(CASE WHEN pagetype = 'leaf' THEN ncell ELSE 0 END) "
+            # rows = cells of the leaf pages; a WITHOUT ROWID table (an index B-tree) has rows in its inner pages too
+            no_rowid = {name for name, sql in con.execute("SELECT name, sql FROM sqlite_master WHERE type = 'table'")
+                        if sql and "WITHOUT ROWID" in sql.upper()}
+            rows = con.execute("SELECT name, SUM(pgsize), SUM(CASE WHEN pagetype = 'leaf' THEN ncell ELSE 0 END), "
+                               "SUM(CASE WHEN pagetype = 'internal' THEN ncell ELSE 0 END) "
                                "FROM dbstat GROUP BY name").fetchall()
-            for name, size, cells in rows:
-                tables[name] = {"Bytes": int(size), "Rows": int(cells)}
+            for name, size, leaf, inner in rows:
+                tables[name] = {"Bytes": int(size), "Rows": int(leaf + (inner if name in no_rowid else 0))}
         except sqlite3.Error as e:
             print(f"db_check: no table sizes: {e}", file=sys.stderr)
         page_size = con.execute("PRAGMA page_size").fetchone()[0]
