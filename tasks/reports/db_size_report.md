@@ -180,3 +180,15 @@ Martin wants 10+ years of `agg_15min` and up to 1 year of raw; no USB flash driv
 Forecast with 365 raw days (211 variables): raw window ~7.7 GB (reached 2027-12), + `agg_15min` 0.16 GB/year
 → ~9.3 GB after 10 years, ~11.5 GB with 50 more variables. The 13 000 MB limit leaves 1 GB+ free on the partition.
 The size guard checks the free space of the partition the DB is on, so `log-min-free-mb` now protects `p3`, no longer the root.
+
+## Phase B deployed 2026-12-11 13:03 (UhaGatePy 0.7.0, commits 0e04b0e + fix)
+
+- Running, all 107 tests passed on the Pi; backups: `/home/pi/UhaGatePy/backup/uhagatepy-0.6.0-2026-12-11.tgz`,
+  `/home/pi/web-backup-2026-12-11-dbstatus.tgz`.
+- Commit every 10 min works (13:13: 7010 rows in one batch, 384 ms). **Gateway writes to the SD card: 13 MB in the
+  first 20 min after the start = ~0.9 GB/day (before 3.3–3.4 GB/day), about 3.7× less.** The window included the start-up
+  clean-up and checkpoint; recheck with the process counter after a day (`/proc/<pid>/io` `write_bytes` / uptime).
+- Nightly check run by hand twice: `quick_check` ok, ~200 s at idle I/O priority; raw 24.49 M rows / 504 MB = 20.6 B/row.
+- Seen: the start-up clean-up took 30 s because it waited for the reader of the manual check (`wal_checkpoint(TRUNCATE)`
+  waits for readers up to the 30 s busy timeout). Harmless (batches wait in the queue); a long Grafana query can do the
+  same. Option: PASSIVE checkpoint instead of TRUNCATE.
