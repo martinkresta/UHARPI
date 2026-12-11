@@ -60,8 +60,82 @@ UHA.start(U => {
     `<table class="t"><tr><th>${col('node')}</th><th class="n">ID</th><th class="n">${col('seen')}</th><th>${col('data')}</th>` +
     (hasUptime ? `<th class="n hide-sm">${col('uptime')}</th>` : '') + (hasFw ? `<th class="hide-sm">${col('fw')}</th>` : '') +
     `<th class="n hide-sm">${col('tunnel')}</th><th class="n hide-sm">${col('log')}</th><th class="hide-sm">${col('lastlog')}</th></tr>${nodes}</table>` +
-    `<p class="note">${U.t('mon.status.note', { n: frozenLimit })}</p>`;
+    `<p class="note">${U.t('mon.status.note', { n: frozenLimit })}</p>` +
+    dbSection(U, s.Db, s.UnixTime);
 }, { status: true });
+
+// "Databáze": uha_status.json key Db (UhaGatePy db_log.py db_status(), nightly check db_check.py, backup_status.json)
+function dbSection(U, db, now) {
+  if (!db) return '';
+  const num = (x, d) => (x === null || x === undefined) ? '–' : U.fmtNum(x, d || 0);
+  const date = unix => unix ? new Date(unix * 1000).toLocaleDateString(U.locale()) : '–';
+  const when = unix => unix ? `${date(unix)} ${U.clock(unix)}` : '–';
+  const span = days => days < 60 ? U.t('mon.db.d', { x: num(days) })
+    : days < 730 ? U.t('mon.db.mo', { x: num(days / 30.44) }) : U.t('mon.db.y', { x: num(days / 365.25, 1) });
+  const since = r => r && r.OldestUnix ? U.t('mon.db.since', { d: date(r.OldestUnix), x: span((now - r.OldestUnix) / 86400) }) : '–';
+  const tag = (cls, text) => `<span class="tag ${cls}">${text}</span>`;
+
+  // state of the writer
+  const st = db.State === 'writing' ? tag('ok', U.t('mon.db.st.writing'))
+    : db.State === 'no space' ? tag('bad', U.t('mon.db.st.nospace'))
+    : db.State === 'waiting for NTP' ? U.t('mon.db.st.ntp')
+    : tag('bad', U.t('mon.db.st.other', { x: U.esc(db.State || '?') }));
+  const used = db.UsedPct === null || db.UsedPct === undefined ? null : db.UsedPct / 100;
+  const writeAge = db.LastWriteUnix ? now - db.LastWriteUnix : null;
+  const size =
+    U.rowText(U.t('mon.db.state'), st) +
+    U.rowText(U.t('mon.db.file'), U.t('mon.db.file_v', { x: num(db.FileMb, 1), w: num(db.WalMb, 1) })) +
+    U.rowText(U.t('mon.db.used'), U.t('mon.db.used_v', { x: num(db.UsedPct, 1), l: num(db.LimitMb) }),
+      used > 0.75 ? 'old' : '') +
+    U.bar(used, used > 0.9 ? 'bad' : used > 0.75 ? 'warn' : 'load') +
+    U.rowText(U.t('mon.db.free'), U.t('mon.db.free_v', { x: num(db.FreeMb), m: num(db.MinFreeMb) }),
+      db.FreeMb < 2 * db.MinFreeMb ? 'old' : '') +
+    // a write is due every CommitS: older than two periods = something is wrong
+    U.rowText(U.t('mon.db.lastwrite'), U.t('mon.db.every', { x: when(db.LastWriteUnix), n: num((db.CommitS || 0) / 60) }),
+      writeAge === null || writeAge > 2 * (db.CommitS || 600) + 120 ? 'old' : '');
+
+  // history and growth
+  const r = db.Ranges || {}, g = db.Growth || {};
+  const limitDays = g.LimitDays;
+  const history =
+    U.rowText(U.t('mon.db.raw'), `${since(r.Raw)} · ${U.t('mon.db.keep', { x: num(db.RawDays) })}`) +
+    U.rowText(U.t('mon.db.agg'), `${since(r.Agg15)} · ${U.t('mon.db.forever')}`) +
+    U.rowText(U.t('mon.db.events'), since(r.Events)) +
+    U.rowText(U.t('mon.db.growth'), g.ModelMbPerDay === undefined ? U.t('mon.db.nodata')
+      : U.t('mon.db.perday', { x: num(g.ModelMbPerDay, 1) }) +
+        (g.MeasuredMbPerDay !== null && g.MeasuredMbPerDay !== undefined ? ' · ' + U.t('mon.db.measured', { x: num(g.MeasuredMbPerDay, 1) }) : '')) +
+    (g.RawFullUnix ? U.rowText(U.t('mon.db.rawfull'), U.t('mon.db.rawfull_v', { d: date(g.RawFullUnix), x: num(g.AggMbPerYear) })) : '') +
+    U.rowText(U.t('mon.db.limitin'), limitDays === undefined ? U.t('mon.db.nodata') : U.t('mon.db.in', { x: span(limitDays) }),
+      limitDays < 365 ? 'old' : '');
+
+  // clean-up, integrity check, backup
+  const c = db.Cleanup, k = db.Check, b = db.Backup;
+  const cleanup = !c ? U.t('mon.db.none') : c.Ok
+    ? U.t('mon.db.cleanup_v', { d: when(c.Unix), n: num(c.DeletedRows), s: num(c.Ms / 1000, 1) })
+    : `${when(c.Unix)} · ${tag('bad', U.t('mon.db.error'))} ${U.esc(c.Error || '')}`;
+  const check = db.CheckError ? tag('bad', U.esc(db.CheckError)) : !k ? U.t('mon.db.none')
+    : U.t('mon.db.check_v', { d: when(k.Unix), r: k.Ok ? tag('ok', 'ok') : tag('bad', U.esc(k.QuickCheck || k.Error || U.t('mon.db.error'))), s: num(k.DurationS) });
+  // backup_status.json: {time_utc, result, message, snapshot, repo_mb, last_ok_utc}
+  let backup, backupCls = '';
+  if (db.BackupError) { backup = tag('bad', U.esc(db.BackupError)); backupCls = 'old'; }
+  else if (!b) backup = U.t('mon.db.nobackup');
+  else {
+    const ok = b.result === 'ok';
+    const lastOk = b.last_ok_utc || (ok ? b.time_utc : null);
+    const old = !lastOk || now - lastOk > 2 * 86400;
+    backup = U.t('mon.db.backup_v', { d: when(b.time_utc), r: ok ? tag('ok', 'ok') : tag('bad', U.esc(b.message || U.t('mon.db.error'))), m: num(b.repo_mb) }) +
+      (old ? ` ${tag('bad', U.t('mon.db.backup_old'))}` : '');
+    backupCls = old || !ok ? 'old' : '';
+  }
+  const maint =
+    U.rowText(U.t('mon.db.cleanup'), cleanup, c && !c.Ok ? 'old' : '') +
+    U.rowText(U.t('mon.db.check'), check, db.CheckError || (k && !k.Ok) ? 'old' : '') +
+    U.rowText(U.t('mon.db.backup'), backup, backupCls);
+
+  return `<h3 style="margin-top:20px">${U.t('mon.db.title')}</h3><div class="grid wide">` +
+    U.card(U.t('mon.db.size_t'), size) + U.card(U.t('mon.db.history_t'), history) + U.card(U.t('mon.db.maint_t'), maint) +
+    `</div><p class="note">${U.t('mon.db.note')}</p>`;
+}
 </script>
 </body>
 </html>

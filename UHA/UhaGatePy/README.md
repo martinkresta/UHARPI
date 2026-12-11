@@ -298,8 +298,8 @@ forever (filled when a window is complete, missing windows after a restart too);
 `counter_state(var_id, ts, value)` last counter values, so a restart continues the deltas.
 Not under `/home`: Grafana's unit has `ProtectHome=true`. Folder `root:grafana 2770`, files 0660 (Grafana writes `-shm`).
 
-**How it runs:** `Gateway._on_tunnel` -> `DbLog.on_value` (cheap, in the loop) collects the intervals; every 60 s a
-batch goes through a queue to the writer thread (one transaction). The writer opens the DB (retries every 60 s;
+**How it runs:** `Gateway._on_tunnel` -> `DbLog.on_value` (cheap, in the loop) collects the intervals; every
+`log-commit-s` (600 s since 0.7.0, before 60 s) a batch goes through a queue to the writer thread (one transaction). The writer opens the DB (retries every 60 s;
 the gateway runs without logging meanwhile), waits for `timedatectl NTPSynchronized=yes`, computes agg_15min,
 deletes old raw rows once a day (5 min after the start, then every 24 h; per variable via the primary key, then
 `incremental_vacuum` + WAL truncate) and checks before each batch DB + WAL size (`log-max-mb`) and free disk
@@ -424,6 +424,31 @@ changed within 1 s (`events`), no drops.
   at local midnight (not by the "drop below half" rule, the rest may go down legitimately), so a day's increments add
   up to the day's last value. The breakdown in Grafana starts with this version; older days are not recomputed.
 - Config `loads-yaml`, `loads-state` (both empty = off by default; set in `uhagatepy.conf`).
+
+### DB status on the web, fewer SD card writes (0.7.0, 2026-12-11, tasks/db_status_diagnostics.md)
+Report with the measurements: `tasks/reports/db_size_report.md`.
+- **Commit every 10 min** (`log-commit-s = 600`): the raw key is `(var_id, ts)`, so every commit rewrites one page per
+  variable; 0.6.0 wrote ~3.4 GB/day to the SD card for 21 MB/day of data. A power cut loses up to 10 min of raw values,
+  a normal stop / restart writes everything. Grafana's newest raw values lag up to 10 min, agg_15min up to ~25 min.
+- **Clean-up fix:** `PRAGMA incremental_vacuum` through `execute()` freed one page only (Python steps it once); now
+  `executescript()`, the journal line shows the pages really returned.
+- **`uha_status.json` key `Db`** (`DbLog.db_status()`; the writer thread refreshes it every 10 min, oldest / newest rows
+  hourly with per-variable `MIN/MAX` over the primary key; the page only reads JSON):
+  `Path, State, Writing, FileMb, WalMb, LimitMb, UsedPct, FreeMb, MinFreeMb, RawDays, CommitS, LastWriteUnix`,
+  `Ranges {Raw|Agg15|Events: {OldestUnix, NewestUnix}, Unix}`,
+  `Growth {ModelMbPerDay, AggMbPerYear, RawFullMb, RawFullUnix, LimitDays, RawBytesPerRow, AggBytesPerRow, MeasuredMbPerDay}`
+  (model: bytes per row from the nightly check x rows per day of today's variables, raw grows until its window is full;
+  limit = smaller of `log-max-mb` and DB + free - `log-min-free-mb`; empty until the first nightly check),
+  `Cleanup {Unix, Ok, DeletedRows, OlderThanUnix, FreedPages, Ms | Error}`, `Check {Unix, Ok, QuickCheck, Error, DurationS}`,
+  `CheckError`, `Backup` (the file as is), `BackupError`, `InfoUnix`.
+- **Nightly check** `python3 -m uhagatepy.db_check` (`uha-dbcheck.timer` 03:40, `Nice=19`, `IOSchedulingClass=idle`,
+  read-only): `PRAGMA quick_check`, `dbstat` bytes + rows per table, a 10-entry history of the used size (measured
+  growth over 7 days) -> `/var/lib/uhalog/db_check.json`. `journalctl -u uha-dbcheck`.
+- **Backup status** (written by the future restic script, read only here): `/var/lib/uhalog/backup_status.json`
+  `{"time_utc": 1765440000, "result": "ok" | "error", "message": "...", "snapshot": "...", "repo_mb": 123, "last_ok_utc": 1765440000}`
+  (`last_ok_utc` = last successful backup, needed when `result` is `error`). Missing file: "Záloha zatím není
+  nastavená"; the page warns when the last OK backup is older than 2 days.
+- Web: section "Databáze" at the end of `WS/uha-status.html` (texts `mon.db.*` in `WS/i18n/texts_pending.json`).
 
 ### Still to do
 1. Watch the 10-minute summaries in the journal for `OFFSET` (a warning is logged) for a few days.

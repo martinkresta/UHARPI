@@ -18,10 +18,15 @@ on_value every second like tunnel values; they are written into `vars` and logge
 
 Two halves:
   DbLog    runs in the asyncio loop of the gateway. Gets every tunnel value (on_value) and the 1 s tick, collects
-           the intervals in memory and hands a batch of finished rows to the writer about every 60 s. Cheap, never
-           touches the disk, never blocks.
+           the intervals in memory and hands a batch of finished rows to the writer every log-commit-s (600 s).
+           Cheap, never touches the disk, never blocks. Why not every minute: the raw primary key is (var_id, ts),
+           so one commit touches one page per variable - committing every 10 min instead of every minute writes
+           each page once instead of 10 times (SD card wear). A power cut loses up to log-commit-s of raw values;
+           a normal stop writes everything collected so far.
   _Writer  one thread that does all SQLite work: opens the file, waits for NTP, writes the batches (one
-           transaction each), computes agg_15min, deletes old raw rows once a day, guards the size, logs a summary.
+           transaction each), computes agg_15min, deletes old raw rows once a day, guards the size, logs a summary
+           and keeps the numbers for the "Db" block of uha_status.json (db_status(); sizes every 10 min, oldest /
+           newest rows every hour, the nightly check and the backup status from small JSON files, db_check.py).
 
 Nothing here may stop the gateway: every exception is caught and logged (rate-limited). If the database cannot
 be opened the gateway runs without logging (the writer retries every minute).
@@ -46,6 +51,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from . import db_check
 from .log import log
 from .vars_def import VarsFile
 
@@ -56,7 +62,9 @@ OPEN_RETRY_S = 60            # retry opening the database
 NTP_RETRY_S = 10             # re-check the NTP state while waiting
 ERROR_REPEAT_S = 600         # the same error is logged at most once in this time
 SPACE_WARN_S = 3600          # "not writing, no space" at most once an hour
-QUEUE_BATCHES = 30           # batches the loop may hand over before the writer catches up (30 min)
+QUEUE_BATCHES = 30           # batches the loop may hand over before the writer catches up (5 h with 10 min batches)
+INFO_S = 600                 # refresh sizes + the nightly check / backup files for db_status()
+RANGE_S = 3600               # refresh the oldest / newest rows per table
 MAX_PENDING_COMMANDS = 1000  # commands kept in memory while the DB is not ready
 
 SCHEMA = """
@@ -145,6 +153,7 @@ class DbLog:
         self._ev_rows: List[Tuple[int, int, Optional[float]]] = []
         self._ev_seen: Dict[int, int] = {}                # event: var_id -> unix time of the last frame
         self._cmd_rows: List[Tuple[int, str, int, float, int]] = []   # commands not yet handed to the writer
+        self._batch_start: Optional[int] = None           # first closed 60 s interval not yet handed to the writer
         self._queue: "queue.Queue[Optional[Batch]]" = queue.Queue(maxsize=QUEUE_BATCHES)
         self._writer = _Writer(self, defs) if self.enabled else None
 
@@ -271,6 +280,24 @@ class DbLog:
             "LastWriteUnix": w.last_write_unix if w else None,
         }
 
+    def db_status(self) -> Optional[dict]:
+        """"Db" block of uha_status.json: size, limits, state, history range, growth, clean-up, check, backup.
+        Only reads what the writer thread prepared (no database access here)."""
+        w = self._writer
+        if w is None:
+            return None
+        cfg = self.cfg
+        info = w.info                                     # replaced as a whole by the writer, never changed in place
+        limit = cfg.log_max_mb * 1e6
+        return dict(info, **{
+            "Path": cfg.log_db, "State": w.state, "Writing": self.ready and not w.space_blocked,
+            "FileMb": round(w.file_bytes / 1e6, 1), "WalMb": round((w.db_bytes - w.file_bytes) / 1e6, 1),
+            "LimitMb": cfg.log_max_mb, "UsedPct": round(100 * w.db_bytes / limit, 1) if limit else None,
+            "FreeMb": int(w.free_bytes / 1e6), "MinFreeMb": cfg.log_min_free_mb,
+            "RawDays": cfg.log_raw_days, "CommitS": cfg.log_commit_s, "LastWriteUnix": w.last_write_unix,
+            "Cleanup": w.cleanup,
+        })
+
     # ---- intervals -------------------------------------------------------------------------
 
     def _begin(self, counters: Dict[int, Tuple[int, float]]) -> None:
@@ -294,7 +321,10 @@ class DbLog:
                 if period == 60:
                     sent_until = current + 60
         if sent_until is not None:
-            self._send(sent_until)
+            if self._batch_start is None:
+                self._batch_start = sent_until - 60
+            if sent_until - self._batch_start >= self.cfg.log_commit_s:
+                self._send(sent_until)
 
     def _close(self, definitions: list, ts: int) -> None:
         for d in definitions:
@@ -341,6 +371,7 @@ class DbLog:
                  _round7(total - expected))
 
     def _send(self, closed_until: int) -> None:
+        self._batch_start = None
         counters = [(var_id, ts, value) for var_id, (ts, value) in self._prev.items()]
         batch = Batch(self._rows, counters, closed_until, self._ev_rows, self._cmd_rows)
         self._rows = []
@@ -370,8 +401,14 @@ class _Writer(threading.Thread):
         self.init_counters: Dict[int, Tuple[int, float]] = {}
         self.state = "starting"                            # for uha_status.json
         self.space_blocked = False
-        self.db_bytes = 0
+        self.db_bytes = 0                                  # file + WAL (what the size guard counts)
+        self.file_bytes = 0
         self.free_bytes = 0
+        self.cleanup: Optional[dict] = None                # last raw clean-up, for db_status()
+        self.info: dict = {}                               # the rest of db_status(), see _refresh_info()
+        self._ranges: dict = {}
+        self._next_info = 0.0
+        self._next_ranges = 0.0
         self.last_write_unix: Optional[int] = None
         self._agg_next: Optional[int] = None               # first 15 min window not yet aggregated
         self._space_warned = -1e9
@@ -420,6 +457,9 @@ class _Writer(threading.Thread):
                 if now >= self._next_summary:
                     self._next_summary = now + SUMMARY_S
                     self._summary()
+                if now >= self._next_info:
+                    self._next_info = now + INFO_S
+                    self._refresh_info()
             except Exception:
                 _log_error("writer", "error in the writer", exc=True)
         log.info("DB log: writer stopped (%d rows written since start)", self.stats.rows)
@@ -515,13 +555,14 @@ class _Writer(threading.Thread):
     # ---- writing ---------------------------------------------------------------------------
 
     def _update_sizes(self) -> None:
-        size = 0
+        sizes = []
         for suffix in ("", "-wal"):
             try:
-                size += os.path.getsize(self.path + suffix)
+                sizes.append(os.path.getsize(self.path + suffix))
             except OSError:
-                pass
-        self.db_bytes = size
+                sizes.append(0)
+        self.file_bytes = sizes[0]
+        self.db_bytes = sizes[0] + sizes[1]
         self.free_bytes = shutil.disk_usage(self.folder).free
 
     def _space_ok(self) -> bool:
@@ -609,8 +650,10 @@ class _Writer(threading.Thread):
             for (var_id,) in con.execute("SELECT id FROM vars").fetchall():   # per variable: uses the primary key
                 deleted += con.execute("DELETE FROM raw WHERE var_id = ? AND ts < ?", (var_id, limit)).rowcount
             con.execute("COMMIT")
-            free_pages = con.execute("PRAGMA freelist_count").fetchone()[0]
-            con.execute("PRAGMA incremental_vacuum").fetchall()
+            free_before = con.execute("PRAGMA freelist_count").fetchone()[0]
+            # executescript runs the pragma to the end; execute() would step it once and free a single page only
+            con.executescript("PRAGMA incremental_vacuum;")
+            returned = free_before - con.execute("PRAGMA freelist_count").fetchone()[0]
             con.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
         except sqlite3.Error as e:
             try:
@@ -618,10 +661,56 @@ class _Writer(threading.Thread):
             except sqlite3.Error:
                 pass
             _log_error("retention", "clean-up failed: %s", e)
+            self.cleanup = {"Unix": int(time.time()), "Ok": False, "Error": str(e)}
             return
         self._update_sizes()
+        ms = (time.monotonic() - start) * 1000
+        self.cleanup = {"Unix": int(time.time()), "Ok": True, "DeletedRows": deleted, "OlderThanUnix": limit,
+                        "FreedPages": returned, "Ms": int(ms)}
         log.info("DB log: clean-up: %d raw rows older than %s deleted, %d free pages returned, DB %.1f MB, %d ms",
-                 deleted, _local(limit), free_pages, self.db_bytes / 1e6, (time.monotonic() - start) * 1000)
+                 deleted, _local(limit), returned, self.db_bytes / 1e6, ms)
+
+    # ---- numbers for db_status() ------------------------------------------------------------
+
+    def _refresh_info(self) -> None:
+        """Every INFO_S: everything for the "Db" block that needs the disk. Errors never reach the logging."""
+        try:
+            self._update_sizes()
+            now = time.time()
+            if time.monotonic() >= self._next_ranges:
+                self._next_ranges = time.monotonic() + RANGE_S
+                self._ranges = self._table_ranges()
+            folder = self.folder
+            check, check_error = _read_small(os.path.join(folder, db_check.CHECK_FILE))
+            backup, backup_error = _read_small(os.path.join(folder, db_check.BACKUP_FILE))
+            logged = self.owner.logged
+            raw_rows_day = sum(86400 / d.log_s for d in logged)
+            # the DB cannot grow past the limit nor eat the minimum free space of its disk
+            limit = min(self.cfg.log_max_mb * 1e6,
+                        self.db_bytes + self.free_bytes - self.cfg.log_min_free_mb * 1e6)
+            growth = db_check.forecast(check, raw_rows_day, len(logged) * 96, self.cfg.log_raw_days, limit, now)
+            self.info = {
+                "Ranges": self._ranges,
+                "Growth": dict(growth or {}, MeasuredMbPerDay=(check or {}).get("MeasuredMbPerDay")),
+                "Check": None if check is None else {k: check.get(k) for k in
+                                                     ("Unix", "Ok", "QuickCheck", "Error", "DurationS")},
+                "CheckError": check_error,
+                "Backup": backup, "BackupError": backup_error,
+                "InfoUnix": int(now),
+            }
+        except Exception:
+            _log_error("info", "error while collecting the DB status", exc=True)
+
+    def _table_ranges(self) -> dict:
+        """Oldest / newest ts of raw, agg_15min and events: MIN / MAX per variable over the primary key."""
+        ranges = {}
+        for key, table in (("Raw", "raw"), ("Agg15", "agg_15min"), ("Events", "events")):
+            row = self.con.execute(
+                f"SELECT MIN((SELECT MIN(ts) FROM {table} WHERE var_id = v.id)), "
+                f"MAX((SELECT MAX(ts) FROM {table} WHERE var_id = v.id)) FROM vars v").fetchone()
+            ranges[key] = {"OldestUnix": row[0], "NewestUnix": row[1]}
+        ranges["Unix"] = int(time.time())
+        return ranges
 
     def _summary(self) -> None:
         s = self.stats
@@ -651,6 +740,14 @@ class _Writer(threading.Thread):
             events_total, s.max_write_ms, delta["skipped_batches"], delta["dropped_batches"], delta["write_errors"],
             self.db_bytes / 1e6, wal / 1e6, self.free_bytes / 1e6)
         s.max_write_ms = 0.0
+
+
+def _read_small(path: str) -> Tuple[Optional[dict], Optional[str]]:
+    """(content, None), (None, None) when missing, (None, error text) when unreadable."""
+    try:
+        return db_check.read_json(path), None
+    except (OSError, ValueError) as e:
+        return None, str(e)[:200]
 
 
 def _local_day(unix: int) -> str:

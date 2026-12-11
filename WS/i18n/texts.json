@@ -1459,6 +1459,186 @@
   "mon.scheme.box_load": {
    "cz": "Spotřeba",
    "en": "Consumption"
+  },
+  "mon.db.title": {
+   "cz": "Databáze (log pro grafy)",
+   "en": "Database (chart log)"
+  },
+  "mon.db.size_t": {
+   "cz": "Velikost",
+   "en": "Size"
+  },
+  "mon.db.history_t": {
+   "cz": "Historie",
+   "en": "History"
+  },
+  "mon.db.maint_t": {
+   "cz": "Údržba a záloha",
+   "en": "Maintenance and backup"
+  },
+  "mon.db.state": {
+   "cz": "Stav",
+   "en": "State"
+  },
+  "mon.db.st.writing": {
+   "cz": "zapisuje",
+   "en": "writing"
+  },
+  "mon.db.st.nospace": {
+   "cz": "zastaveno – málo místa",
+   "en": "stopped – no space"
+  },
+  "mon.db.st.ntp": {
+   "cz": "čeká na NTP",
+   "en": "waiting for NTP"
+  },
+  "mon.db.st.other": {
+   "cz": "nezapisuje ({x})",
+   "en": "not writing ({x})"
+  },
+  "mon.db.file": {
+   "cz": "Soubor",
+   "en": "File"
+  },
+  "mon.db.file_v": {
+   "cz": "{x} MB + WAL {w} MB",
+   "en": "{x} MB + WAL {w} MB"
+  },
+  "mon.db.used": {
+   "cz": "Využito z limitu",
+   "en": "Used of the limit"
+  },
+  "mon.db.used_v": {
+   "cz": "{x} % z {l} MB",
+   "en": "{x} % of {l} MB"
+  },
+  "mon.db.free": {
+   "cz": "Volno na disku",
+   "en": "Free on the disk"
+  },
+  "mon.db.free_v": {
+   "cz": "{x} MB (rezerva {m} MB)",
+   "en": "{x} MB (reserve {m} MB)"
+  },
+  "mon.db.lastwrite": {
+   "cz": "Poslední zápis",
+   "en": "Last write"
+  },
+  "mon.db.every": {
+   "cz": "{x} · zápis každých {n} min",
+   "en": "{x} · written every {n} min"
+  },
+  "mon.db.raw": {
+   "cz": "Raw data (10 s / 60 s)",
+   "en": "Raw data (10 s / 60 s)"
+  },
+  "mon.db.agg": {
+   "cz": "Průměry 15 min",
+   "en": "15 min averages"
+  },
+  "mon.db.events": {
+   "cz": "Události (stavy)",
+   "en": "Events (states)"
+  },
+  "mon.db.since": {
+   "cz": "od {d} ({x})",
+   "en": "since {d} ({x})"
+  },
+  "mon.db.keep": {
+   "cz": "drží se {x} dní",
+   "en": "kept {x} days"
+  },
+  "mon.db.forever": {
+   "cz": "drží se trvale",
+   "en": "kept forever"
+  },
+  "mon.db.growth": {
+   "cz": "Růst",
+   "en": "Growth"
+  },
+  "mon.db.perday": {
+   "cz": "{x} MB/den",
+   "en": "{x} MB/day"
+  },
+  "mon.db.measured": {
+   "cz": "naměřeno {x} MB/den",
+   "en": "measured {x} MB/day"
+  },
+  "mon.db.rawfull": {
+   "cz": "Raw okno plné",
+   "en": "Raw window full"
+  },
+  "mon.db.rawfull_v": {
+   "cz": "≈ {d}, pak roste jen o {x} MB/rok",
+   "en": "≈ {d}, then grows only {x} MB/year"
+  },
+  "mon.db.limitin": {
+   "cz": "Limit dosažen",
+   "en": "Limit reached"
+  },
+  "mon.db.in": {
+   "cz": "za cca {x}",
+   "en": "in about {x}"
+  },
+  "mon.db.d": {
+   "cz": "{x} d",
+   "en": "{x} d"
+  },
+  "mon.db.mo": {
+   "cz": "{x} měs.",
+   "en": "{x} months"
+  },
+  "mon.db.y": {
+   "cz": "{x} roku",
+   "en": "{x} years"
+  },
+  "mon.db.nodata": {
+   "cz": "zatím bez dat (po první noční kontrole)",
+   "en": "no data yet (after the first nightly check)"
+  },
+  "mon.db.cleanup": {
+   "cz": "Poslední úklid raw",
+   "en": "Last raw clean-up"
+  },
+  "mon.db.cleanup_v": {
+   "cz": "{d} · smazáno {n} řádků · {s} s",
+   "en": "{d} · {n} rows deleted · {s} s"
+  },
+  "mon.db.check": {
+   "cz": "Kontrola integrity",
+   "en": "Integrity check"
+  },
+  "mon.db.check_v": {
+   "cz": "{d} · {r} · {s} s",
+   "en": "{d} · {r} · {s} s"
+  },
+  "mon.db.none": {
+   "cz": "zatím neproběhla",
+   "en": "not run yet"
+  },
+  "mon.db.backup": {
+   "cz": "Poslední záloha",
+   "en": "Last backup"
+  },
+  "mon.db.nobackup": {
+   "cz": "Záloha zatím není nastavená",
+   "en": "Backup not set up yet"
+  },
+  "mon.db.backup_v": {
+   "cz": "{d} · {r} · repozitář {m} MB",
+   "en": "{d} · {r} · repository {m} MB"
+  },
+  "mon.db.backup_old": {
+   "cz": "poslední úspěšná záloha je starší než 2 dny",
+   "en": "last successful backup is older than 2 days"
+  },
+  "mon.db.error": {
+   "cz": "chyba",
+   "en": "error"
+  },
+  "mon.db.note": {
+   "cz": "Limit = menší z log-max-mb a volného místa na disku minus rezerva. Odhad růstu: velikost řádku z noční kontroly × počet řádků za den dnešních proměnných; raw roste, dokud není okno plné, pak už jen průměry 15 min.",
+   "en": "Limit = the smaller of log-max-mb and the free disk space minus the reserve. Growth estimate: row size from the nightly check × rows per day of today's variables; raw grows until its window is full, then only the 15 min averages."
   }
  },
  "vars": {

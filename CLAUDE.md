@@ -206,6 +206,10 @@ reads it; config and dashboards in `UHA/Grafana/` (`make_dashboards.py`, `deploy
 Since 2026-12-11 `/var/lib/uhalog` is its own SD partition `mmcblk0p3` (16 GB, fstab `nofail`, immutable folder under the
 mount point), `log-raw-days = 365`, `log-max-mb = 13000`. Backup of the DB before the move on the NAS (`rpi4nas`):
 `/srv/dev-disk-by-uuid-ab4b…/martin/uha-backup/db/`. Sizes / forecast: `tasks/reports/db_size_report.md`.
+**0.7.0 (2026-12-11):** raw rows committed every 10 min (`log-commit-s`, SD card wear), clean-up vacuum fixed,
+`uha_status.json` key `Db` + section "Databáze" on `WS/uha-status.html`, nightly `uha-dbcheck.timer` (`db_check.py`,
+quick_check + table sizes -> `/var/lib/uhalog/db_check.json`); backup status read from `/var/lib/uhalog/backup_status.json`
+(format in the UhaGatePy README, written by the future restic script).
 
 **0.6.0 (2026-11-30): loads model** (`loads_model.py`, list + formulas + constants in `UHA/UhaGatePy/loads.yaml`): one list of
 loads (power + today's energy, last row "rest" = `LOAD_W` / `CONS_TODAY_WH` - all others) in `uha2.json` `Loads` and in the

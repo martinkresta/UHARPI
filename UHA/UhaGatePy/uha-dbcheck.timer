@@ -1,0 +1,10 @@
+[Unit]
+Description=UHA log database: nightly integrity check
+
+[Timer]
+OnCalendar=*-*-* 03:40:00
+# run after a missed night (Pi was off)
+Persistent=true
+
+[Install]
+WantedBy=timers.target
